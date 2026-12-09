@@ -4,6 +4,8 @@ app-keywords = COSMIC;Permaculture;Garden;Gardening;Agriculture;
 about = About
 repository = Repository
 view = View
+save = Save
+cancel = Cancel
 
 ## Plants page
 
@@ -17,6 +19,11 @@ plants-count = { $count ->
     [one] { $count } plant
    *[other] { $count } plants
 }
+plants-image-load-error = Couldn't load the plant's image: { $error }
+plants-save-error = Couldn't save the plant: { $error }
+plants-delete-error = Couldn't delete the plant: { $error }
+plants-restore-error = Couldn't restore hidden plants: { $error }
+plants-restore-hidden = Restore Hidden Built-in Plants
 filter-any-layer = Any layer
 filter-any-function = Any function
 
@@ -39,6 +46,35 @@ value-none = None
 value-zones = { $min } to { $max }
 value-zones-short = Zones { $min }–{ $max }
 value-metres = { $metres } m
+
+field-common-name = Common name
+field-scientific-name = Scientific name
+field-family = Family
+
+## Editing plants
+
+plant-add = Add Plant
+plant-edit = Edit
+plant-edit-title = Edit Plant
+plant-delete = Delete
+plant-delete-title = Delete { $name }?
+plant-delete-body = This plant and its image will be permanently deleted.
+plant-delete-builtin-body = This built-in plant will be hidden. You can bring it back with Plants › Restore Hidden Built-in Plants.
+
+editor-image-choose = Choose Image…
+editor-image-change = Change Image…
+editor-image-remove = Remove Image
+editor-image-filter = Images
+editor-image-not-local = The chosen image isn't a local file.
+editor-image-error = Couldn't use that image: { $error }
+editor-zones-to = to
+editor-height-metres = Height (m)
+editor-spread-metres = Spread (m)
+editor-error-name = Enter a common name.
+editor-error-zones-both = Choose both a minimum and a maximum hardiness zone, or neither.
+editor-error-zones-order = The minimum hardiness zone must not be higher than the maximum.
+editor-error-height = Height must be a number of metres.
+editor-error-spread = Spread must be a number of metres.
 
 ## Layers
 

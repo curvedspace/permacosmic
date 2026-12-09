@@ -58,6 +58,16 @@ const MIGRATIONS: &[&str] = &[
         PRIMARY KEY (plant_id, part)
     );
     ",
+    // 2: hiding built-in plants, and plant images
+    "
+    ALTER TABLE plants ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;
+
+    CREATE TABLE plant_images (
+        plant_id INTEGER PRIMARY KEY REFERENCES plants(id) ON DELETE CASCADE,
+        mime     TEXT NOT NULL,
+        data     BLOB NOT NULL
+    );
+    ",
 ];
 
 /// The built-in plant list, embedded at compile time.
@@ -161,7 +171,7 @@ impl Database {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    /// Every plant, ordered by common name.
+    /// Every visible plant, ordered by common name.
     pub fn plants(&self) -> Result<Vec<Plant>> {
         let conn = self.conn();
 
@@ -186,8 +196,10 @@ impl Database {
         let mut stmt = conn.prepare(
             "SELECT id, common_name, scientific_name, family, layer, lifecycle,
                     zone_min, zone_max, height_m, spread_m,
-                    sun_full, sun_partial, sun_shade, water, notes, builtin_key
+                    sun_full, sun_partial, sun_shade, water, notes, builtin_key,
+                    EXISTS (SELECT 1 FROM plant_images WHERE plant_id = plants.id)
              FROM plants
+             WHERE hidden = 0
              ORDER BY common_name COLLATE NOCASE",
         )?;
         let plants = stmt
@@ -229,12 +241,164 @@ impl Database {
                     edible_parts,
                     notes: row.get(14)?,
                     builtin: row.get::<_, Option<String>>(15)?.is_some(),
+                    has_image: row.get(16)?,
                 })
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
 
         Ok(plants)
     }
+
+    /// Adds a plant and returns its id. The plant's `id`, `builtin` and `has_image`
+    /// fields are ignored.
+    pub fn insert_plant(&self, plant: &Plant) -> Result<i64> {
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        tx.execute(
+            "INSERT INTO plants (
+                common_name, scientific_name, family, layer, lifecycle,
+                zone_min, zone_max, height_m, spread_m,
+                sun_full, sun_partial, sun_shade, water, notes
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+            params![
+                plant.common_name,
+                plant.scientific_name,
+                plant.family,
+                plant.layer.as_str(),
+                plant.lifecycle.as_str(),
+                plant.zones.map(|(min, _)| min),
+                plant.zones.map(|(_, max)| max),
+                plant.height_m,
+                plant.spread_m,
+                plant.sun.contains(&Sun::Full),
+                plant.sun.contains(&Sun::Partial),
+                plant.sun.contains(&Sun::Shade),
+                plant.water.map(Water::as_str),
+                plant.notes,
+            ],
+        )?;
+        let id = tx.last_insert_rowid();
+        write_tags(&tx, id, &plant.functions, &plant.edible_parts)?;
+        tx.commit()?;
+        Ok(id)
+    }
+
+    /// Saves changes to an existing plant. The plant's `builtin` and `has_image`
+    /// fields are ignored.
+    pub fn update_plant(&self, plant: &Plant) -> Result<()> {
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        let updated = tx.execute(
+            "UPDATE plants SET
+                common_name = ?2, scientific_name = ?3, family = ?4, layer = ?5,
+                lifecycle = ?6, zone_min = ?7, zone_max = ?8, height_m = ?9, spread_m = ?10,
+                sun_full = ?11, sun_partial = ?12, sun_shade = ?13, water = ?14, notes = ?15,
+                updated_at = CURRENT_TIMESTAMP
+             WHERE id = ?1",
+            params![
+                plant.id,
+                plant.common_name,
+                plant.scientific_name,
+                plant.family,
+                plant.layer.as_str(),
+                plant.lifecycle.as_str(),
+                plant.zones.map(|(min, _)| min),
+                plant.zones.map(|(_, max)| max),
+                plant.height_m,
+                plant.spread_m,
+                plant.sun.contains(&Sun::Full),
+                plant.sun.contains(&Sun::Partial),
+                plant.sun.contains(&Sun::Shade),
+                plant.water.map(Water::as_str),
+                plant.notes,
+            ],
+        )?;
+        if updated == 0 {
+            return Err(Error::Sqlite(rusqlite::Error::QueryReturnedNoRows));
+        }
+        tx.execute(
+            "DELETE FROM plant_functions WHERE plant_id = ?1",
+            [plant.id],
+        )?;
+        tx.execute(
+            "DELETE FROM plant_edible_parts WHERE plant_id = ?1",
+            [plant.id],
+        )?;
+        write_tags(&tx, plant.id, &plant.functions, &plant.edible_parts)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Removes a plant. Built-in plants are hidden instead of deleted, so that merging a
+    /// newer built-in plant list doesn't bring them back.
+    pub fn delete_plant(&self, id: i64) -> Result<()> {
+        let conn = self.conn();
+        conn.execute(
+            "UPDATE plants SET hidden = 1, updated_at = CURRENT_TIMESTAMP
+             WHERE id = ?1 AND builtin_key IS NOT NULL",
+            [id],
+        )?;
+        conn.execute(
+            "DELETE FROM plants WHERE id = ?1 AND builtin_key IS NULL",
+            [id],
+        )?;
+        Ok(())
+    }
+
+    /// Shows all hidden built-in plants again and returns how many there were.
+    pub fn restore_hidden_plants(&self) -> Result<usize> {
+        Ok(self
+            .conn()
+            .execute("UPDATE plants SET hidden = 0 WHERE hidden = 1", [])?)
+    }
+
+    /// The plant's image, as encoded bytes.
+    pub fn plant_image(&self, id: i64) -> Result<Option<Vec<u8>>> {
+        Ok(self
+            .conn()
+            .query_row(
+                "SELECT data FROM plant_images WHERE plant_id = ?1",
+                [id],
+                |row| row.get(0),
+            )
+            .optional()?)
+    }
+
+    /// Replaces the plant's image with a JPEG, or removes it when `jpeg` is `None`.
+    pub fn set_plant_image(&self, id: i64, jpeg: Option<&[u8]>) -> Result<()> {
+        let conn = self.conn();
+        match jpeg {
+            Some(data) => conn.execute(
+                "INSERT INTO plant_images (plant_id, mime, data) VALUES (?1, 'image/jpeg', ?2)
+                 ON CONFLICT (plant_id) DO UPDATE SET mime = excluded.mime, data = excluded.data",
+                params![id, data],
+            )?,
+            None => conn.execute("DELETE FROM plant_images WHERE plant_id = ?1", [id])?,
+        };
+        Ok(())
+    }
+}
+
+/// Stores a plant's functions and edible parts.
+fn write_tags(
+    tx: &Transaction<'_>,
+    id: i64,
+    functions: &[Function],
+    edible_parts: &[EdiblePart],
+) -> Result<()> {
+    for function in functions {
+        tx.execute(
+            "INSERT OR IGNORE INTO plant_functions (plant_id, function) VALUES (?1, ?2)",
+            params![id, function.as_str()],
+        )?;
+    }
+    for part in edible_parts {
+        tx.execute(
+            "INSERT OR IGNORE INTO plant_edible_parts (plant_id, part) VALUES (?1, ?2)",
+            params![id, part.as_str()],
+        )?;
+    }
+    Ok(())
 }
 
 /// Applies any migrations newer than the database's `user_version`.
@@ -340,20 +504,12 @@ fn insert_builtin_plant(tx: &Transaction<'_>, plant: &BuiltinPlant) -> Result<()
         return Ok(());
     }
 
-    let id = tx.last_insert_rowid();
-    for function in &plant.functions {
-        tx.execute(
-            "INSERT OR IGNORE INTO plant_functions (plant_id, function) VALUES (?1, ?2)",
-            params![id, function.as_str()],
-        )?;
-    }
-    for part in &plant.edible_parts {
-        tx.execute(
-            "INSERT OR IGNORE INTO plant_edible_parts (plant_id, part) VALUES (?1, ?2)",
-            params![id, part.as_str()],
-        )?;
-    }
-    Ok(())
+    write_tags(
+        tx,
+        tx.last_insert_rowid(),
+        &plant.functions,
+        &plant.edible_parts,
+    )
 }
 
 #[cfg(test)]
@@ -417,5 +573,93 @@ mod tests {
             usize::try_from(count).unwrap(),
             parse_builtin_plants().unwrap().plant.len()
         );
+    }
+
+    fn sample_plant() -> Plant {
+        let mut plant = Plant::new();
+        plant.common_name = "Test plant".into();
+        plant.scientific_name = "Testus plantus".into();
+        plant.layer = Layer::Shrub;
+        plant.zones = Some((5, 8));
+        plant.height_m = Some(1.5);
+        plant.sun = vec![Sun::Partial];
+        plant.water = Some(Water::Low);
+        plant.functions = vec![Function::Food, Function::Pollinator];
+        plant.edible_parts = vec![EdiblePart::Fruit];
+        plant.notes = "Notes".into();
+        plant
+    }
+
+    fn find(db: &Database, id: i64) -> Option<Plant> {
+        db.plants()
+            .unwrap()
+            .into_iter()
+            .find(|plant| plant.id == id)
+    }
+
+    #[test]
+    fn insert_and_update_round_trip() {
+        let db = Database::open_in_memory().unwrap();
+        let mut plant = sample_plant();
+        plant.id = db.insert_plant(&plant).unwrap();
+        assert_eq!(find(&db, plant.id), Some(plant.clone()));
+
+        plant.common_name = "Renamed".into();
+        plant.zones = None;
+        plant.functions = vec![Function::NitrogenFixer];
+        plant.edible_parts.clear();
+        db.update_plant(&plant).unwrap();
+        assert_eq!(find(&db, plant.id), Some(plant));
+    }
+
+    #[test]
+    fn deleting_user_plants_removes_them() {
+        let db = Database::open_in_memory().unwrap();
+        let id = db.insert_plant(&sample_plant()).unwrap();
+        db.set_plant_image(id, Some(b"jpeg")).unwrap();
+        db.delete_plant(id).unwrap();
+
+        assert_eq!(find(&db, id), None);
+        assert_eq!(db.restore_hidden_plants().unwrap(), 0);
+        assert_eq!(find(&db, id), None);
+        assert_eq!(db.plant_image(id).unwrap(), None);
+    }
+
+    #[test]
+    fn deleting_builtin_plants_hides_them_until_restored() {
+        let db = Database::open_in_memory().unwrap();
+        let builtin = db
+            .plants()
+            .unwrap()
+            .into_iter()
+            .find(|p| p.builtin)
+            .unwrap();
+
+        db.delete_plant(builtin.id).unwrap();
+        assert_eq!(find(&db, builtin.id), None);
+
+        // Merging the built-in list again must not bring it back.
+        db.conn().execute("DELETE FROM meta", []).unwrap();
+        merge_builtin_plants(&mut db.conn()).unwrap();
+        assert_eq!(find(&db, builtin.id), None);
+
+        assert_eq!(db.restore_hidden_plants().unwrap(), 1);
+        assert_eq!(find(&db, builtin.id), Some(builtin));
+    }
+
+    #[test]
+    fn images_can_be_set_replaced_and_removed() {
+        let db = Database::open_in_memory().unwrap();
+        let id = db.insert_plant(&sample_plant()).unwrap();
+        assert!(!find(&db, id).unwrap().has_image);
+
+        db.set_plant_image(id, Some(b"first")).unwrap();
+        db.set_plant_image(id, Some(b"second")).unwrap();
+        assert!(find(&db, id).unwrap().has_image);
+        assert_eq!(db.plant_image(id).unwrap().as_deref(), Some(&b"second"[..]));
+
+        db.set_plant_image(id, None).unwrap();
+        assert!(!find(&db, id).unwrap().has_image);
+        assert_eq!(db.plant_image(id).unwrap(), None);
     }
 }

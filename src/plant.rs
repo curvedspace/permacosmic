@@ -145,9 +145,34 @@ pub struct Plant {
     pub notes: String,
     /// Whether this plant came from the built-in plant list.
     pub builtin: bool,
+    /// Whether an image is stored for this plant.
+    pub has_image: bool,
 }
 
 impl Plant {
+    /// A new, empty user plant.
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            id: 0,
+            common_name: String::new(),
+            scientific_name: String::new(),
+            family: String::new(),
+            layer: Layer::Herbaceous,
+            lifecycle: Lifecycle::Perennial,
+            zones: None,
+            height_m: None,
+            spread_m: None,
+            sun: Vec::new(),
+            water: None,
+            functions: Vec::new(),
+            edible_parts: Vec::new(),
+            notes: String::new(),
+            builtin: false,
+            has_image: false,
+        }
+    }
+
     /// Whether the plant matches a case-insensitive search across its names and family.
     #[must_use]
     pub fn matches(&self, query: &str) -> bool {

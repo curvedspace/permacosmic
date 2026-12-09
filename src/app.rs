@@ -29,8 +29,6 @@ pub struct AppModel {
     key_binds: HashMap<menu::KeyBind, MenuAction>,
     /// Configuration data that persists between application runs.
     config: Config,
-    /// The local database, once it has been opened.
-    db: Option<Database>,
     /// The plant database page.
     plants: PlantsPage,
 }
@@ -112,7 +110,6 @@ impl cosmic::Application for AppModel {
                     }
                 },
             ),
-            db: None,
             plants: PlantsPage::default(),
         };
 
@@ -135,13 +132,30 @@ impl cosmic::Application for AppModel {
 
     /// Elements to pack at the start of the header bar.
     fn header_start(&self) -> Vec<Element<'_, Self::Message>> {
-        let menu_bar = menu::bar(vec![menu::Tree::with_children(
-            menu::root(fl!("view")).apply(Element::from),
-            menu::items(
-                &self.key_binds,
-                vec![menu::Item::Button(fl!("about"), None, MenuAction::About)],
+        let menu_bar = menu::bar(vec![
+            menu::Tree::with_children(
+                menu::root(fl!("plants")).apply(Element::from),
+                menu::items(
+                    &self.key_binds,
+                    vec![
+                        menu::Item::Button(fl!("plant-add"), None, MenuAction::AddPlant),
+                        menu::Item::Divider,
+                        menu::Item::Button(
+                            fl!("plants-restore-hidden"),
+                            None,
+                            MenuAction::RestoreHiddenPlants,
+                        ),
+                    ],
+                ),
             ),
-        )]);
+            menu::Tree::with_children(
+                menu::root(fl!("view")).apply(Element::from),
+                menu::items(
+                    &self.key_binds,
+                    vec![menu::Item::Button(fl!("about"), None, MenuAction::About)],
+                ),
+            ),
+        ]);
 
         vec![menu_bar.into()]
     }
@@ -158,17 +172,24 @@ impl cosmic::Application for AppModel {
                 widget::about(&self.about, |url| Message::LaunchUrl(url.to_string())),
                 Message::ToggleContextPage(ContextPage::About),
             ),
-            ContextPage::PlantDetail => {
-                let title = self
-                    .plants
-                    .selected()
-                    .map_or_else(String::new, |plant| plant.common_name.clone());
-                widget::context_drawer(
-                    self.plants.detail_view().map(Message::Plants),
-                    Message::ToggleContextPage(ContextPage::PlantDetail),
+            ContextPage::Plant => {
+                let drawer = widget::context_drawer(
+                    self.plants.drawer_view().map(Message::Plants),
+                    Message::ToggleContextPage(ContextPage::Plant),
                 )
-                .title(title)
+                .title(self.plants.drawer_title());
+                match self.plants.drawer_footer() {
+                    Some(footer) => drawer.footer(footer.map(Message::Plants)),
+                    None => drawer,
+                }
             }
+        }
+    }
+
+    /// Display a modal dialog when one is requested.
+    fn dialog(&self) -> Option<Element<'_, Self::Message>> {
+        match self.nav.active_data::<Page>() {
+            Some(Page::Plants) | None => self.plants.dialog().map(|d| d.map(Message::Plants)),
         }
     }
 
@@ -205,28 +226,30 @@ impl cosmic::Application for AppModel {
     fn update(&mut self, message: Self::Message) -> Task<cosmic::Action<Self::Message>> {
         match message {
             Message::DatabaseOpened(Ok(db)) => {
-                self.db = Some(db.clone());
-                return cosmic::task::future(async move {
-                    let loaded = tokio::task::spawn_blocking(move || db.plants()).await;
-                    Message::Plants(plants::Message::Loaded(match loaded {
-                        Ok(result) => result.map_err(|why| why.to_string()),
-                        Err(why) => Err(why.to_string()),
-                    }))
-                });
+                return self.plants.set_database(db).map(plants_action);
             }
 
             Message::DatabaseOpened(Err(why)) => {
                 eprintln!("failed to open database: {why}");
-                self.plants.update(plants::Message::Loaded(Err(why)));
+                self.plants.set_database_error(why);
             }
 
-            Message::Plants(message) => match self.plants.update(message) {
-                plants::Action::None => {}
-                plants::Action::ShowDetail => {
-                    self.context_page = ContextPage::PlantDetail;
-                    self.set_show_context(true);
+            Message::Plants(message) => {
+                let (task, output) = self.plants.update(message);
+                match output {
+                    plants::Output::None => {}
+                    plants::Output::ShowDrawer => {
+                        self.context_page = ContextPage::Plant;
+                        self.set_show_context(true);
+                    }
+                    plants::Output::CloseDrawer => {
+                        if self.context_page == ContextPage::Plant {
+                            self.set_show_context(false);
+                        }
+                    }
                 }
-            },
+                return task.map(plants_action);
+            }
 
             Message::ToggleContextPage(context_page) => {
                 if self.context_page == context_page {
@@ -262,6 +285,11 @@ impl cosmic::Application for AppModel {
     }
 }
 
+/// Wraps a plants page message for the COSMIC runtime.
+fn plants_action(message: plants::Message) -> cosmic::Action<Message> {
+    cosmic::Action::App(Message::Plants(message))
+}
+
 impl AppModel {
     /// Updates the header and window titles.
     pub fn update_title(&mut self) -> Task<cosmic::Action<Message>> {
@@ -290,12 +318,14 @@ pub enum Page {
 pub enum ContextPage {
     #[default]
     About,
-    PlantDetail,
+    Plant,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MenuAction {
     About,
+    AddPlant,
+    RestoreHiddenPlants,
 }
 
 impl menu::action::MenuAction for MenuAction {
@@ -304,6 +334,8 @@ impl menu::action::MenuAction for MenuAction {
     fn message(&self) -> Self::Message {
         match self {
             MenuAction::About => Message::ToggleContextPage(ContextPage::About),
+            MenuAction::AddPlant => Message::Plants(plants::Message::Add),
+            MenuAction::RestoreHiddenPlants => Message::Plants(plants::Message::RestoreHidden),
         }
     }
 }

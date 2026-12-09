@@ -5,6 +5,7 @@ mod config;
 mod db;
 mod i18n;
 mod pages;
+mod photo;
 mod plant;
 
 fn main() -> cosmic::iced::Result {
