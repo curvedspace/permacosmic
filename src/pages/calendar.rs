@@ -443,7 +443,8 @@ impl CalendarPage {
                 .push(number)
                 .push(marks)
                 .spacing(cosmic::theme::spacing().space_xxxs)
-                .width(Length::Fill),
+                .width(Length::Fill)
+                .align_x(Alignment::Center),
         )
         .class(cosmic::theme::Button::Text)
         .selected(self.selected == Some(date))
