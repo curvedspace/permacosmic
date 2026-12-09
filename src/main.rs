@@ -2,7 +2,10 @@
 
 mod app;
 mod config;
+mod db;
 mod i18n;
+mod pages;
+mod plant;
 
 fn main() -> cosmic::iced::Result {
     // Get the system's preferred languages.

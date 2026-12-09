@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MPL-2.0
 
 use crate::config::Config;
+use crate::db::Database;
 use crate::fl;
+use crate::pages::plants::{self, PlantsPage};
 use cosmic::cosmic_config::{self, CosmicConfigEntry};
-use cosmic::iced::alignment::{Horizontal, Vertical};
-use cosmic::iced::{Alignment, Length, Subscription, futures};
+use cosmic::iced::alignment::Horizontal;
+use cosmic::iced::{Length, Subscription};
 use cosmic::prelude::*;
 use cosmic::widget::{self, about::About, icon, menu, nav_bar};
-use futures::SinkExt;
 use std::collections::HashMap;
-use std::time::Duration;
 
 const REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
 const APP_ICON: &[u8] = include_bytes!("../resources/icons/hicolor/scalable/apps/icon.svg");
@@ -29,20 +29,20 @@ pub struct AppModel {
     key_binds: HashMap<menu::KeyBind, MenuAction>,
     /// Configuration data that persists between application runs.
     config: Config,
-    /// Time active
-    time: u32,
-    /// Toggle the watch subscription
-    watch_is_active: bool,
+    /// The local database, once it has been opened.
+    db: Option<Database>,
+    /// The plant database page.
+    plants: PlantsPage,
 }
 
 /// Messages emitted by the application and its widgets.
 #[derive(Debug, Clone)]
 pub enum Message {
+    DatabaseOpened(Result<Database, String>),
     LaunchUrl(String),
+    Plants(plants::Message),
     ToggleContextPage(ContextPage),
-    ToggleWatch,
     UpdateConfig(Config),
-    WatchTick(u32),
 }
 
 /// Create a COSMIC application from the app model
@@ -72,24 +72,13 @@ impl cosmic::Application for AppModel {
         core: cosmic::Core,
         _flags: Self::Flags,
     ) -> (Self, Task<cosmic::Action<Self::Message>>) {
-        // Create a nav bar with three page items.
         let mut nav = nav_bar::Model::default();
 
         nav.insert()
-            .text(fl!("page-id", num = 1))
-            .data::<Page>(Page::Page1)
-            .icon(icon::from_name("applications-science-symbolic"))
+            .text(fl!("plants"))
+            .data::<Page>(Page::Plants)
+            .icon(icon::from_name("emoji-nature-symbolic"))
             .activate();
-
-        nav.insert()
-            .text(fl!("page-id", num = 2))
-            .data::<Page>(Page::Page2)
-            .icon(icon::from_name("applications-system-symbolic"));
-
-        nav.insert()
-            .text(fl!("page-id", num = 3))
-            .data::<Page>(Page::Page3)
-            .icon(icon::from_name("applications-games-symbolic"));
 
         // Create the about widget
         let about = About::default()
@@ -107,31 +96,41 @@ impl cosmic::Application for AppModel {
             nav,
             key_binds: HashMap::new(),
             // Optional configuration file for an application.
-            config: cosmic_config::Config::new(Self::APP_ID, Config::VERSION)
-                .map_or_else(
-                    |why| {
-                        eprintln!("error opening app config: {why}");
-                        Config::default()
-                    },
-                    |context| match Config::get_entry(&context) {
-                        Ok(config) => config,
-                        Err((errors, config)) => {
-                            for why in errors {
-                                eprintln!("error loading app config: {why}");
-                            }
-
-                            config
+            config: cosmic_config::Config::new(Self::APP_ID, Config::VERSION).map_or_else(
+                |why| {
+                    eprintln!("error opening app config: {why}");
+                    Config::default()
+                },
+                |context| match Config::get_entry(&context) {
+                    Ok(config) => config,
+                    Err((errors, config)) => {
+                        for why in errors {
+                            eprintln!("error loading app config: {why}");
                         }
-                    },
-                ),
-            time: 0,
-            watch_is_active: false,
+
+                        config
+                    }
+                },
+            ),
+            db: None,
+            plants: PlantsPage::default(),
         };
 
-        // Create a startup command that sets the window title.
+        // Open the database in the background, then set the window title.
+        let open_db = cosmic::task::future(async {
+            let opened = tokio::task::spawn_blocking(|| {
+                Database::default_path(Self::APP_ID).and_then(|path| Database::open(&path))
+            })
+            .await;
+            Message::DatabaseOpened(match opened {
+                Ok(result) => result.map_err(|why| why.to_string()),
+                Err(why) => Err(why.to_string()),
+            })
+        });
+
         let command = app.update_title();
 
-        (app, command)
+        (app, Task::batch([open_db, command]))
     }
 
     /// Elements to pack at the start of the header bar.
@@ -159,138 +158,75 @@ impl cosmic::Application for AppModel {
                 widget::about(&self.about, |url| Message::LaunchUrl(url.to_string())),
                 Message::ToggleContextPage(ContextPage::About),
             ),
+            ContextPage::PlantDetail => {
+                let title = self
+                    .plants
+                    .selected()
+                    .map_or_else(String::new, |plant| plant.common_name.clone());
+                widget::context_drawer(
+                    self.plants.detail_view().map(Message::Plants),
+                    Message::ToggleContextPage(ContextPage::PlantDetail),
+                )
+                .title(title)
+            }
         }
     }
 
     /// Describes the interface based on the current state of the application model.
-    ///
-    /// Application events will be processed through the view. Any messages emitted by
-    /// events received by widgets will be passed to the update method.
     fn view(&self) -> Element<'_, Self::Message> {
-        let space_s = cosmic::theme::spacing().space_s;
-        let content: Element<_> = match self.nav.active_data::<Page>().unwrap() {
-            Page::Page1 => {
-                let header = widget::row::with_capacity(2)
-                    .push(widget::text::title1(fl!("welcome")))
-                    .push(widget::text::title3(fl!("page-id", num = 1)))
-                    .align_y(Alignment::End)
-                    .spacing(space_s);
-
-                let counter_label = ["Watch: ", self.time.to_string().as_str()].concat();
-                let section = cosmic::widget::settings::section().add(
-                    cosmic::widget::settings::item::builder(counter_label).control(
-                        widget::button::text(if self.watch_is_active {
-                            "Stop"
-                        } else {
-                            "Start"
-                        })
-                        .on_press(Message::ToggleWatch),
-                    ),
-                );
-
-                widget::column::with_capacity(2)
-                    .push(header)
-                    .push(section)
-                    .spacing(space_s)
-                    .height(Length::Fill)
-                    .into()
-            }
-
-            Page::Page2 => {
-                let header = widget::row::with_capacity(2)
-                    .push(widget::text::title1(fl!("welcome")))
-                    .push(widget::text::title3(fl!("page-id", num = 2)))
-                    .align_y(Alignment::End)
-                    .spacing(space_s);
-
-                widget::column::with_capacity(1)
-                    .push(header)
-                    .spacing(space_s)
-                    .height(Length::Fill)
-                    .into()
-            }
-
-            Page::Page3 => {
-                let header = widget::row::with_capacity(2)
-                    .push(widget::text::title1(fl!("welcome")))
-                    .push(widget::text::title3(fl!("page-id", num = 3)))
-                    .align_y(Alignment::End)
-                    .spacing(space_s);
-
-                widget::column::with_capacity(1)
-                    .push(header)
-                    .spacing(space_s)
-                    .height(Length::Fill)
-                    .into()
-            }
+        let content: Element<_> = match self.nav.active_data::<Page>() {
+            Some(Page::Plants) | None => self.plants.view().map(Message::Plants),
         };
 
         widget::container(content)
-            .width(600)
+            .max_width(960)
             .height(Length::Fill)
             .apply(widget::container)
             .width(Length::Fill)
             .align_x(Horizontal::Center)
-            .align_y(Vertical::Center)
             .into()
     }
 
     /// Register subscriptions for this application.
-    ///
-    /// Subscriptions are long-running async tasks running in the background which
-    /// emit messages to the application through a channel. They can be dynamically
-    /// stopped and started conditionally based on application state, or persist
-    /// indefinitely.
     fn subscription(&self) -> Subscription<Self::Message> {
-        // Add subscriptions which are always active.
-        let mut subscriptions = vec![
-            // Watch for application configuration changes.
-            self.core()
-                .watch_config::<Config>(Self::APP_ID)
-                .map(|update| {
-                    for why in update.errors {
-                        eprintln!("app config error: {why:?}");
-                    }
+        // Watch for application configuration changes.
+        self.core()
+            .watch_config::<Config>(Self::APP_ID)
+            .map(|update| {
+                for why in update.errors {
+                    eprintln!("app config error: {why:?}");
+                }
 
-                    Message::UpdateConfig(update.config)
-                }),
-        ];
-
-        // Conditionally enables a timer that emits a message every second.
-        if self.watch_is_active {
-            subscriptions.push(Subscription::run(|| {
-                cosmic::iced::stream::channel(
-                    1,
-                    |mut emitter: futures::channel::mpsc::Sender<_>| async move {
-                        let mut time = 1;
-                        let mut interval = tokio::time::interval(Duration::from_secs(1));
-
-                        loop {
-                            interval.tick().await;
-                            _ = emitter.send(Message::WatchTick(time)).await;
-                            time += 1;
-                        }
-                    },
-                )
-            }));
-        }
-
-        Subscription::batch(subscriptions)
+                Message::UpdateConfig(update.config)
+            })
     }
 
     /// Handles messages emitted by the application and its widgets.
-    ///
-    /// Tasks may be returned for asynchronous execution of code in the background
-    /// on the application's async runtime.
     fn update(&mut self, message: Self::Message) -> Task<cosmic::Action<Self::Message>> {
         match message {
-            Message::WatchTick(time) => {
-                self.time = time;
+            Message::DatabaseOpened(Ok(db)) => {
+                self.db = Some(db.clone());
+                return cosmic::task::future(async move {
+                    let loaded = tokio::task::spawn_blocking(move || db.plants()).await;
+                    Message::Plants(plants::Message::Loaded(match loaded {
+                        Ok(result) => result.map_err(|why| why.to_string()),
+                        Err(why) => Err(why.to_string()),
+                    }))
+                });
             }
 
-            Message::ToggleWatch => {
-                self.watch_is_active = !self.watch_is_active;
+            Message::DatabaseOpened(Err(why)) => {
+                eprintln!("failed to open database: {why}");
+                self.plants.update(plants::Message::Loaded(Err(why)));
             }
+
+            Message::Plants(message) => match self.plants.update(message) {
+                plants::Action::None => {}
+                plants::Action::ShowDetail => {
+                    self.context_page = ContextPage::PlantDetail;
+                    self.set_show_context(true);
+                }
+            },
 
             Message::ToggleContextPage(context_page) => {
                 if self.context_page == context_page {
@@ -346,9 +282,7 @@ impl AppModel {
 
 /// The page to display in the application.
 pub enum Page {
-    Page1,
-    Page2,
-    Page3,
+    Plants,
 }
 
 /// The context page to display in the context drawer.
@@ -356,6 +290,7 @@ pub enum Page {
 pub enum ContextPage {
     #[default]
     About,
+    PlantDetail,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

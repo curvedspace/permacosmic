@@ -1,0 +1,2102 @@
+# Built-in starter plant list for Permacosmic.
+#
+# This file is embedded in the binary and loaded into the user's SQLite database on
+# first run. Plants are matched by `key`, so new entries added here in later releases
+# are inserted without touching plants the user already has. Bump `version` whenever
+# entries are added.
+#
+# Fields:
+#   key             unique, stable identifier (lowercase scientific name, hyphenated)
+#   common_name     the name shown in lists
+#   scientific_name botanical name
+#   family          botanical family
+#   layer           canopy | sub_canopy | shrub | herbaceous | groundcover | vine | root | fungal
+#   lifecycle       annual | biennial | perennial
+#   zones           [min, max] USDA hardiness zones (omit for annuals and fungi)
+#   height_m        typical mature height in metres (climbing length for vines)
+#   spread_m        typical mature spread in metres
+#   sun             any of: full, partial, shade
+#   water           low | medium | high
+#   functions       any of: food, medicinal, nitrogen_fixer, dynamic_accumulator, pollinator,
+#                   insectary, wildlife, chop_and_drop, ground_cover, windbreak, hedge,
+#                   erosion_control, wood
+#   edible_parts    any of: fruit, nut, seed, leaves, flowers, stems, shoots, roots, sap, mushroom
+#   notes           growing tips and cautions
+#
+# Values are typical figures for planning; cultivars, rootstocks and local conditions vary.
+
+version = 1
+
+# ── Canopy ────────────────────────────────────────────────────────────────────
+
+[[plant]]
+key = "malus-domestica"
+common_name = "Apple"
+scientific_name = "Malus domestica"
+family = "Rosaceae"
+layer = "canopy"
+lifecycle = "perennial"
+zones = [3, 8]
+height_m = 6.0
+spread_m = 6.0
+sun = ["full"]
+water = "medium"
+functions = ["food", "pollinator", "wildlife"]
+edible_parts = ["fruit"]
+notes = "Rootstock sets the size, from about 2 m (dwarf) to 9 m (standard). Most cultivars need a cross-pollinating partner that blooms at the same time."
+
+[[plant]]
+key = "pyrus-communis"
+common_name = "European pear"
+scientific_name = "Pyrus communis"
+family = "Rosaceae"
+layer = "canopy"
+lifecycle = "perennial"
+zones = [4, 9]
+height_m = 9.0
+spread_m = 6.0
+sun = ["full"]
+water = "medium"
+functions = ["food", "pollinator", "wildlife"]
+edible_parts = ["fruit"]
+notes = "Long-lived and tolerant of heavier soils. Most cultivars need a pollination partner. Pick before fully ripe and ripen indoors."
+
+[[plant]]
+key = "prunus-avium"
+common_name = "Sweet cherry"
+scientific_name = "Prunus avium"
+family = "Rosaceae"
+layer = "canopy"
+lifecycle = "perennial"
+zones = [4, 7]
+height_m = 10.0
+spread_m = 8.0
+sun = ["full"]
+water = "medium"
+functions = ["food", "pollinator", "wildlife", "wood"]
+edible_parts = ["fruit"]
+notes = "Needs well-drained soil. Many cultivars need a pollinator, though self-fertile ones exist. Birds compete heavily for the crop."
+
+[[plant]]
+key = "castanea-sativa"
+common_name = "Sweet chestnut"
+scientific_name = "Castanea sativa"
+family = "Fagaceae"
+layer = "canopy"
+lifecycle = "perennial"
+zones = [5, 8]
+height_m = 25.0
+spread_m = 15.0
+sun = ["full"]
+water = "medium"
+functions = ["food", "pollinator", "wildlife", "wood"]
+edible_parts = ["nut"]
+notes = "Prefers acidic, well-drained soil. Excellent coppice timber. Plant two or more for good nut set. Susceptible to chestnut blight in North America."
+
+[[plant]]
+key = "castanea-mollissima"
+common_name = "Chinese chestnut"
+scientific_name = "Castanea mollissima"
+family = "Fagaceae"
+layer = "canopy"
+lifecycle = "perennial"
+zones = [4, 8]
+height_m = 15.0
+spread_m = 15.0
+sun = ["full"]
+water = "medium"
+functions = ["food", "wildlife", "wood"]
+edible_parts = ["nut"]
+notes = "Resistant to chestnut blight. Prefers acidic, well-drained soil. Plant at least two seedlings or cultivars for cross-pollination."
+
+[[plant]]
+key = "juglans-regia"
+common_name = "English walnut"
+scientific_name = "Juglans regia"
+family = "Juglandaceae"
+layer = "canopy"
+lifecycle = "perennial"
+zones = [5, 9]
+height_m = 20.0
+spread_m = 15.0
+sun = ["full"]
+water = "medium"
+functions = ["food", "wildlife", "wood"]
+edible_parts = ["nut"]
+notes = "Late spring frosts can damage flowers. Produces juglone, though less than black walnut; keep sensitive plants such as tomatoes and apples at a distance."
+
+[[plant]]
+key = "juglans-nigra"
+common_name = "Black walnut"
+scientific_name = "Juglans nigra"
+family = "Juglandaceae"
+layer = "canopy"
+lifecycle = "perennial"
+zones = [4, 9]
+height_m = 25.0
+spread_m = 20.0
+sun = ["full"]
+water = "medium"
+functions = ["food", "wildlife", "wood"]
+edible_parts = ["nut", "sap"]
+notes = "Roots, leaves and hulls release juglone, which stunts or kills tomatoes, potatoes, apples, blueberries and many other plants within the root zone. Place it well away from mixed plantings. Valuable timber."
+
+[[plant]]
+key = "carya-illinoinensis"
+common_name = "Pecan"
+scientific_name = "Carya illinoinensis"
+family = "Juglandaceae"
+layer = "canopy"
+lifecycle = "perennial"
+zones = [5, 9]
+height_m = 30.0
+spread_m = 20.0
+sun = ["full"]
+water = "medium"
+functions = ["food", "wildlife", "wood"]
+edible_parts = ["nut"]
+notes = "Needs long, hot summers to fill nuts. Deep taproot. Plant two cultivars with complementary pollination types."
+
+[[plant]]
+key = "robinia-pseudoacacia"
+common_name = "Black locust"
+scientific_name = "Robinia pseudoacacia"
+family = "Fabaceae"
+layer = "canopy"
+lifecycle = "perennial"
+zones = [4, 9]
+height_m = 20.0
+spread_m = 10.0
+sun = ["full"]
+water = "low"
+functions = ["nitrogen_fixer", "pollinator", "wood", "chop_and_drop", "erosion_control"]
+edible_parts = ["flowers"]
+notes = "Fast-growing nitrogen fixer with rot-resistant wood for posts. Only the cooked flowers are edible; bark, leaves and seeds are toxic. Thorny, suckers readily and is invasive outside its native range."
+
+[[plant]]
+key = "gleditsia-triacanthos"
+common_name = "Honey locust"
+scientific_name = "Gleditsia triacanthos"
+family = "Fabaceae"
+layer = "canopy"
+lifecycle = "perennial"
+zones = [4, 9]
+height_m = 20.0
+spread_m = 15.0
+sun = ["full"]
+water = "low"
+functions = ["food", "wildlife", "wood", "pollinator"]
+edible_parts = ["fruit"]
+notes = "Sweet pod pulp is edible and pods make good livestock fodder. Light canopy suits silvopasture. Despite being a legume it does not fix nitrogen. Choose thornless forms."
+
+[[plant]]
+key = "morus-alba"
+common_name = "White mulberry"
+scientific_name = "Morus alba"
+family = "Moraceae"
+layer = "canopy"
+lifecycle = "perennial"
+zones = [4, 9]
+height_m = 12.0
+spread_m = 10.0
+sun = ["full", "partial"]
+water = "low"
+functions = ["food", "wildlife", "chop_and_drop"]
+edible_parts = ["fruit", "leaves"]
+notes = "Heavy cropping and tough. Leaves are good fodder. Invasive in parts of North America, where it hybridises with native red mulberry. Fruit stains paving."
+
+[[plant]]
+key = "diospyros-virginiana"
+common_name = "American persimmon"
+scientific_name = "Diospyros virginiana"
+family = "Ebenaceae"
+layer = "canopy"
+lifecycle = "perennial"
+zones = [4, 9]
+height_m = 15.0
+spread_m = 8.0
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "wildlife", "pollinator"]
+edible_parts = ["fruit"]
+notes = "Usually needs male and female trees. Fruit is very astringent until soft and fully ripe. Tolerates poor soils."
+
+[[plant]]
+key = "tilia-cordata"
+common_name = "Small-leaved lime (linden)"
+scientific_name = "Tilia cordata"
+family = "Malvaceae"
+layer = "canopy"
+lifecycle = "perennial"
+zones = [3, 8]
+height_m = 25.0
+spread_m = 12.0
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "medicinal", "pollinator", "wood"]
+edible_parts = ["leaves", "flowers"]
+notes = "Young leaves are a mild salad green. Flowers make a calming tea. Outstanding bee plant. Coppices well."
+
+[[plant]]
+key = "acer-saccharum"
+common_name = "Sugar maple"
+scientific_name = "Acer saccharum"
+family = "Sapindaceae"
+layer = "canopy"
+lifecycle = "perennial"
+zones = [3, 8]
+height_m = 25.0
+spread_m = 15.0
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "wildlife", "wood"]
+edible_parts = ["sap"]
+notes = "Tap in late winter when nights freeze and days thaw; roughly 40 litres of sap boil down to 1 litre of syrup. Shallow roots compete with understory."
+
+[[plant]]
+key = "alnus-glutinosa"
+common_name = "Black alder"
+scientific_name = "Alnus glutinosa"
+family = "Betulaceae"
+layer = "canopy"
+lifecycle = "perennial"
+zones = [3, 7]
+height_m = 20.0
+spread_m = 10.0
+sun = ["full", "partial"]
+water = "high"
+functions = ["nitrogen_fixer", "windbreak", "chop_and_drop", "erosion_control", "wood", "wildlife"]
+edible_parts = []
+notes = "Fixes nitrogen through Frankia root nodules. Thrives in wet ground and stream banks. Fast-growing nurse tree and windbreak; coppices well. Can naturalise aggressively in parts of North America."
+
+[[plant]]
+key = "persea-americana"
+common_name = "Avocado"
+scientific_name = "Persea americana"
+family = "Lauraceae"
+layer = "canopy"
+lifecycle = "perennial"
+zones = [9, 11]
+height_m = 12.0
+spread_m = 10.0
+sun = ["full"]
+water = "medium"
+functions = ["food"]
+edible_parts = ["fruit"]
+notes = "Needs excellent drainage; prone to root rot in wet soil. Frost tender. Leaves, bark and seeds are toxic to many animals, including birds, horses and goats."
+
+# ── Sub-canopy ────────────────────────────────────────────────────────────────
+
+[[plant]]
+key = "prunus-cerasus"
+common_name = "Sour cherry"
+scientific_name = "Prunus cerasus"
+family = "Rosaceae"
+layer = "sub_canopy"
+lifecycle = "perennial"
+zones = [3, 8]
+height_m = 5.0
+spread_m = 5.0
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "pollinator", "wildlife"]
+edible_parts = ["fruit"]
+notes = "Usually self-fertile and hardier than sweet cherry. Tolerates some shade. Excellent for preserves."
+
+[[plant]]
+key = "prunus-domestica"
+common_name = "European plum"
+scientific_name = "Prunus domestica"
+family = "Rosaceae"
+layer = "sub_canopy"
+lifecycle = "perennial"
+zones = [4, 8]
+height_m = 6.0
+spread_m = 5.0
+sun = ["full"]
+water = "medium"
+functions = ["food", "pollinator", "wildlife"]
+edible_parts = ["fruit"]
+notes = "Many cultivars are self-fertile. Thin heavy crops to avoid broken branches."
+
+[[plant]]
+key = "prunus-persica"
+common_name = "Peach"
+scientific_name = "Prunus persica"
+family = "Rosaceae"
+layer = "sub_canopy"
+lifecycle = "perennial"
+zones = [5, 9]
+height_m = 5.0
+spread_m = 5.0
+sun = ["full"]
+water = "medium"
+functions = ["food", "pollinator"]
+edible_parts = ["fruit"]
+notes = "Self-fertile. Choose a cultivar that matches your winter chill hours. Prone to peach leaf curl in wet springs. Short-lived compared with other fruit trees."
+
+[[plant]]
+key = "prunus-armeniaca"
+common_name = "Apricot"
+scientific_name = "Prunus armeniaca"
+family = "Rosaceae"
+layer = "sub_canopy"
+lifecycle = "perennial"
+zones = [5, 8]
+height_m = 6.0
+spread_m = 6.0
+sun = ["full"]
+water = "low"
+functions = ["food", "pollinator"]
+edible_parts = ["fruit"]
+notes = "Blooms very early, so late frosts often take the crop; plant on a slope or a north-facing site to delay flowering. Kernels contain cyanogenic compounds."
+
+[[plant]]
+key = "diospyros-kaki"
+common_name = "Asian persimmon"
+scientific_name = "Diospyros kaki"
+family = "Ebenaceae"
+layer = "sub_canopy"
+lifecycle = "perennial"
+zones = [7, 10]
+height_m = 8.0
+spread_m = 6.0
+sun = ["full"]
+water = "medium"
+functions = ["food", "wildlife"]
+edible_parts = ["fruit"]
+notes = "Many cultivars set fruit without pollination. Non-astringent cultivars such as 'Fuyu' can be eaten firm."
+
+[[plant]]
+key = "asimina-triloba"
+common_name = "Pawpaw"
+scientific_name = "Asimina triloba"
+family = "Annonaceae"
+layer = "sub_canopy"
+lifecycle = "perennial"
+zones = [5, 9]
+height_m = 6.0
+spread_m = 5.0
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "wildlife"]
+edible_parts = ["fruit"]
+notes = "Needs two genetically different trees. Seedlings need shade for their first year or two. Host plant for the zebra swallowtail. Forms thickets from root suckers."
+
+[[plant]]
+key = "ficus-carica"
+common_name = "Fig"
+scientific_name = "Ficus carica"
+family = "Moraceae"
+layer = "sub_canopy"
+lifecycle = "perennial"
+zones = [7, 11]
+height_m = 5.0
+spread_m = 5.0
+sun = ["full"]
+water = "low"
+functions = ["food", "wildlife"]
+edible_parts = ["fruit", "leaves"]
+notes = "Common figs need no pollinator. Hardy cultivars die back in zone 6 winters and resprout. Fruits best against a warm, south-facing wall. Sap irritates skin."
+
+[[plant]]
+key = "cydonia-oblonga"
+common_name = "Quince"
+scientific_name = "Cydonia oblonga"
+family = "Rosaceae"
+layer = "sub_canopy"
+lifecycle = "perennial"
+zones = [5, 9]
+height_m = 5.0
+spread_m = 4.0
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "pollinator"]
+edible_parts = ["fruit"]
+notes = "Self-fertile. Fruit is usually cooked; superb for jelly and paste. Tolerates heavier, damper soil than apples."
+
+[[plant]]
+key = "mespilus-germanica"
+common_name = "Medlar"
+scientific_name = "Mespilus germanica"
+family = "Rosaceae"
+layer = "sub_canopy"
+lifecycle = "perennial"
+zones = [5, 8]
+height_m = 5.0
+spread_m = 5.0
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "pollinator"]
+edible_parts = ["fruit"]
+notes = "Self-fertile. Fruit is eaten after 'bletting' (softening in storage for a few weeks after harvest)."
+
+[[plant]]
+key = "cornus-mas"
+common_name = "Cornelian cherry"
+scientific_name = "Cornus mas"
+family = "Cornaceae"
+layer = "sub_canopy"
+lifecycle = "perennial"
+zones = [4, 8]
+height_m = 6.0
+spread_m = 5.0
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "pollinator", "wildlife", "hedge"]
+edible_parts = ["fruit"]
+notes = "Yellow flowers in late winter feed early pollinators. Tart fruit ripens late summer. Very tough and long-lived."
+
+[[plant]]
+key = "crataegus-monogyna"
+common_name = "Common hawthorn"
+scientific_name = "Crataegus monogyna"
+family = "Rosaceae"
+layer = "sub_canopy"
+lifecycle = "perennial"
+zones = [4, 8]
+height_m = 8.0
+spread_m = 6.0
+sun = ["full", "partial"]
+water = "low"
+functions = ["food", "medicinal", "hedge", "wildlife", "pollinator", "windbreak"]
+edible_parts = ["fruit", "leaves", "flowers"]
+notes = "Classic stock-proof hedge. Young leaves are edible and the haws make jelly; don't eat the seeds. Thorny. Invasive in parts of North America and Australia."
+
+[[plant]]
+key = "punica-granatum"
+common_name = "Pomegranate"
+scientific_name = "Punica granatum"
+family = "Lythraceae"
+layer = "sub_canopy"
+lifecycle = "perennial"
+zones = [8, 11]
+height_m = 5.0
+spread_m = 4.0
+sun = ["full"]
+water = "low"
+functions = ["food", "pollinator", "hedge"]
+edible_parts = ["fruit"]
+notes = "Drought tolerant once established. Needs long hot summers for sweet fruit. Can be grown as a multi-stemmed shrub."
+
+[[plant]]
+key = "olea-europaea"
+common_name = "Olive"
+scientific_name = "Olea europaea"
+family = "Oleaceae"
+layer = "sub_canopy"
+lifecycle = "perennial"
+zones = [8, 11]
+height_m = 8.0
+spread_m = 6.0
+sun = ["full"]
+water = "low"
+functions = ["food", "wood"]
+edible_parts = ["fruit"]
+notes = "Very drought tolerant and long-lived. Fruit must be cured before eating. Needs some winter chill to flower."
+
+[[plant]]
+key = "eriobotrya-japonica"
+common_name = "Loquat"
+scientific_name = "Eriobotrya japonica"
+family = "Rosaceae"
+layer = "sub_canopy"
+lifecycle = "perennial"
+zones = [8, 10]
+height_m = 7.0
+spread_m = 6.0
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "pollinator"]
+edible_parts = ["fruit"]
+notes = "Evergreen. Winter flowers feed bees. Fruit sets reliably only where winters stay above about -3 °C. Seeds are toxic."
+
+[[plant]]
+key = "citrus-limon"
+common_name = "Lemon"
+scientific_name = "Citrus limon"
+family = "Rutaceae"
+layer = "sub_canopy"
+lifecycle = "perennial"
+zones = [9, 11]
+height_m = 5.0
+spread_m = 4.0
+sun = ["full"]
+water = "medium"
+functions = ["food", "pollinator"]
+edible_parts = ["fruit", "leaves"]
+notes = "Self-fertile and evergreen. Fragrant flowers. Grows well in a large container moved indoors for winter in colder zones."
+
+[[plant]]
+key = "moringa-oleifera"
+common_name = "Moringa"
+scientific_name = "Moringa oleifera"
+family = "Moringaceae"
+layer = "sub_canopy"
+lifecycle = "perennial"
+zones = [9, 11]
+height_m = 8.0
+spread_m = 4.0
+sun = ["full"]
+water = "low"
+functions = ["food", "medicinal", "chop_and_drop"]
+edible_parts = ["leaves", "fruit", "seed", "flowers"]
+notes = "Very fast-growing and drought tolerant. Leaves are highly nutritious. Coppice to keep the foliage within reach."
+
+[[plant]]
+key = "salix-viminalis"
+common_name = "Osier willow"
+scientific_name = "Salix viminalis"
+family = "Salicaceae"
+layer = "sub_canopy"
+lifecycle = "perennial"
+zones = [4, 8]
+height_m = 5.0
+spread_m = 3.0
+sun = ["full"]
+water = "high"
+functions = ["pollinator", "wood", "chop_and_drop", "erosion_control", "windbreak"]
+edible_parts = []
+notes = "Coppice annually for basketry rods and living structures. Early catkins feed bees. Roots readily from cuttings. Keep well away from drains and foundations."
+
+# ── Shrubs ────────────────────────────────────────────────────────────────────
+
+[[plant]]
+key = "corylus-avellana"
+common_name = "European hazel"
+scientific_name = "Corylus avellana"
+family = "Betulaceae"
+layer = "shrub"
+lifecycle = "perennial"
+zones = [4, 8]
+height_m = 5.0
+spread_m = 4.0
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "wood", "hedge", "wildlife", "pollinator"]
+edible_parts = ["nut"]
+notes = "Wind-pollinated; plant two or more cultivars. Late-winter catkins give early pollen. Coppice for poles and pea sticks. Susceptible to eastern filbert blight in North America."
+
+[[plant]]
+key = "corylus-americana"
+common_name = "American hazelnut"
+scientific_name = "Corylus americana"
+family = "Betulaceae"
+layer = "shrub"
+lifecycle = "perennial"
+zones = [4, 9]
+height_m = 3.0
+spread_m = 3.0
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "hedge", "wildlife"]
+edible_parts = ["nut"]
+notes = "Resistant to eastern filbert blight. Smaller nuts than European hazel. Suckers to form thickets. Plant several for cross-pollination."
+
+[[plant]]
+key = "amelanchier-alnifolia"
+common_name = "Saskatoon (serviceberry)"
+scientific_name = "Amelanchier alnifolia"
+family = "Rosaceae"
+layer = "shrub"
+lifecycle = "perennial"
+zones = [2, 7]
+height_m = 4.0
+spread_m = 3.0
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "pollinator", "wildlife", "hedge"]
+edible_parts = ["fruit"]
+notes = "Very cold hardy and self-fertile. Blueberry-like fruit in early summer. Birds love it."
+
+[[plant]]
+key = "caragana-arborescens"
+common_name = "Siberian pea shrub"
+scientific_name = "Caragana arborescens"
+family = "Fabaceae"
+layer = "shrub"
+lifecycle = "perennial"
+zones = [2, 7]
+height_m = 5.0
+spread_m = 4.0
+sun = ["full", "partial"]
+water = "low"
+functions = ["nitrogen_fixer", "windbreak", "hedge", "pollinator", "wildlife", "chop_and_drop"]
+edible_parts = ["seed", "flowers"]
+notes = "Extremely hardy nitrogen-fixing windbreak. Seeds are popular poultry forage and edible when cooked. Can naturalise in prairie regions."
+
+[[plant]]
+key = "elaeagnus-multiflora"
+common_name = "Goumi"
+scientific_name = "Elaeagnus multiflora"
+family = "Elaeagnaceae"
+layer = "shrub"
+lifecycle = "perennial"
+zones = [5, 9]
+height_m = 2.5
+spread_m = 2.0
+sun = ["full", "partial"]
+water = "low"
+functions = ["food", "nitrogen_fixer", "pollinator", "wildlife", "hedge"]
+edible_parts = ["fruit"]
+notes = "Nitrogen-fixing fruit shrub with early, fragrant flowers. Self-fertile. Less invasive than its relative autumn olive, but check local guidance."
+
+[[plant]]
+key = "hippophae-rhamnoides"
+common_name = "Sea buckthorn"
+scientific_name = "Hippophae rhamnoides"
+family = "Elaeagnaceae"
+layer = "shrub"
+lifecycle = "perennial"
+zones = [3, 7]
+height_m = 4.0
+spread_m = 3.0
+sun = ["full"]
+water = "low"
+functions = ["food", "medicinal", "nitrogen_fixer", "windbreak", "hedge", "erosion_control", "wildlife"]
+edible_parts = ["fruit"]
+notes = "Tart fruit very high in vitamin C. Needs male and female plants (about 1 male to 6 females). Thorny, salt tolerant and spreads by suckers."
+
+[[plant]]
+key = "sambucus-nigra"
+common_name = "European elder"
+scientific_name = "Sambucus nigra"
+family = "Adoxaceae"
+layer = "shrub"
+lifecycle = "perennial"
+zones = [4, 8]
+height_m = 5.0
+spread_m = 4.0
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "medicinal", "pollinator", "wildlife", "chop_and_drop"]
+edible_parts = ["fruit", "flowers"]
+notes = "Flowers make cordial; berries make syrup. Cook the berries; raw berries, stems, leaves and roots can cause nausea. Grows easily from cuttings."
+
+[[plant]]
+key = "sambucus-canadensis"
+common_name = "American elderberry"
+scientific_name = "Sambucus canadensis"
+family = "Adoxaceae"
+layer = "shrub"
+lifecycle = "perennial"
+zones = [3, 9]
+height_m = 3.0
+spread_m = 3.0
+sun = ["full", "partial"]
+water = "high"
+functions = ["food", "medicinal", "pollinator", "wildlife", "erosion_control"]
+edible_parts = ["fruit", "flowers"]
+notes = "Native to eastern North America. Thrives in moist soil. Plant two cultivars for better fruit set. Cook the berries before eating."
+
+[[plant]]
+key = "vaccinium-corymbosum"
+common_name = "Highbush blueberry"
+scientific_name = "Vaccinium corymbosum"
+family = "Ericaceae"
+layer = "shrub"
+lifecycle = "perennial"
+zones = [4, 7]
+height_m = 2.0
+spread_m = 1.5
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "pollinator", "wildlife"]
+edible_parts = ["fruit"]
+notes = "Needs acidic soil (pH 4.5 to 5.5) rich in organic matter. Mulch with wood chips or pine needles. Two cultivars improve yields."
+
+[[plant]]
+key = "ribes-nigrum"
+common_name = "Blackcurrant"
+scientific_name = "Ribes nigrum"
+family = "Grossulariaceae"
+layer = "shrub"
+lifecycle = "perennial"
+zones = [3, 7]
+height_m = 1.5
+spread_m = 1.5
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "medicinal", "pollinator"]
+edible_parts = ["fruit", "leaves"]
+notes = "Tolerates partial shade. Leaves make a fragrant tea. Alternate host of white pine blister rust; planting is restricted in some US states."
+
+[[plant]]
+key = "ribes-rubrum"
+common_name = "Redcurrant"
+scientific_name = "Ribes rubrum"
+family = "Grossulariaceae"
+layer = "shrub"
+lifecycle = "perennial"
+zones = [3, 7]
+height_m = 1.2
+spread_m = 1.2
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "pollinator"]
+edible_parts = ["fruit"]
+notes = "One of the most shade-tolerant fruits. Self-fertile. Can be trained as a cordon against a fence."
+
+[[plant]]
+key = "ribes-uva-crispa"
+common_name = "Gooseberry"
+scientific_name = "Ribes uva-crispa"
+family = "Grossulariaceae"
+layer = "shrub"
+lifecycle = "perennial"
+zones = [3, 7]
+height_m = 1.2
+spread_m = 1.2
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "pollinator"]
+edible_parts = ["fruit"]
+notes = "Self-fertile and shade tolerant. Thorny. Prune for an open centre to reduce mildew."
+
+[[plant]]
+key = "lonicera-caerulea"
+common_name = "Haskap (honeyberry)"
+scientific_name = "Lonicera caerulea"
+family = "Caprifoliaceae"
+layer = "shrub"
+lifecycle = "perennial"
+zones = [2, 7]
+height_m = 1.5
+spread_m = 1.5
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "pollinator"]
+edible_parts = ["fruit"]
+notes = "Earliest fruit of the season. Flowers withstand hard frost. Needs two compatible cultivars for pollination."
+
+[[plant]]
+key = "aronia-melanocarpa"
+common_name = "Black chokeberry (aronia)"
+scientific_name = "Aronia melanocarpa"
+family = "Rosaceae"
+layer = "shrub"
+lifecycle = "perennial"
+zones = [3, 8]
+height_m = 2.0
+spread_m = 2.0
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "pollinator", "wildlife", "hedge", "erosion_control"]
+edible_parts = ["fruit"]
+notes = "Very tough; tolerates wet or dry soils. Berries are astringent raw and best in juice, jam or baking. Self-fertile."
+
+[[plant]]
+key = "rubus-idaeus"
+common_name = "Raspberry"
+scientific_name = "Rubus idaeus"
+family = "Rosaceae"
+layer = "shrub"
+lifecycle = "perennial"
+zones = [3, 8]
+height_m = 1.8
+spread_m = 1.0
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "medicinal", "pollinator", "wildlife"]
+edible_parts = ["fruit", "leaves"]
+notes = "Canes are biennial; roots are perennial. Spreads by suckers, so give it a defined bed. Leaves make a traditional tea."
+
+[[plant]]
+key = "rubus-fruticosus"
+common_name = "Blackberry"
+scientific_name = "Rubus fruticosus agg."
+family = "Rosaceae"
+layer = "shrub"
+lifecycle = "perennial"
+zones = [5, 9]
+height_m = 2.0
+spread_m = 3.0
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "pollinator", "wildlife", "hedge"]
+edible_parts = ["fruit", "leaves"]
+notes = "Choose thornless, well-behaved cultivars. Wild brambles (such as Himalayan blackberry) are invasive in many regions. Tip-roots where canes touch the ground."
+
+[[plant]]
+key = "rosa-rugosa"
+common_name = "Rugosa rose"
+scientific_name = "Rosa rugosa"
+family = "Rosaceae"
+layer = "shrub"
+lifecycle = "perennial"
+zones = [2, 7]
+height_m = 1.8
+spread_m = 1.8
+sun = ["full"]
+water = "low"
+functions = ["food", "medicinal", "hedge", "windbreak", "erosion_control", "pollinator", "wildlife"]
+edible_parts = ["fruit", "flowers"]
+notes = "Large hips rich in vitamin C; remove the irritating seed hairs. Salt and wind tolerant. Invasive on coastal dunes in parts of Europe and North America."
+
+[[plant]]
+key = "prunus-tomentosa"
+common_name = "Nanking cherry"
+scientific_name = "Prunus tomentosa"
+family = "Rosaceae"
+layer = "shrub"
+lifecycle = "perennial"
+zones = [2, 7]
+height_m = 2.5
+spread_m = 3.0
+sun = ["full"]
+water = "low"
+functions = ["food", "pollinator", "wildlife", "hedge"]
+edible_parts = ["fruit"]
+notes = "Very hardy, early-flowering bush cherry. Plant two for cross-pollination. Makes an attractive edible hedge."
+
+[[plant]]
+key = "ceanothus-americanus"
+common_name = "New Jersey tea"
+scientific_name = "Ceanothus americanus"
+family = "Rhamnaceae"
+layer = "shrub"
+lifecycle = "perennial"
+zones = [4, 9]
+height_m = 1.0
+spread_m = 1.0
+sun = ["full", "partial"]
+water = "low"
+functions = ["nitrogen_fixer", "pollinator", "insectary", "medicinal", "wildlife"]
+edible_parts = ["leaves"]
+notes = "Small native nitrogen fixer. Leaves were used as a tea substitute. Deep roots make it drought tolerant but hard to transplant."
+
+[[plant]]
+key = "morella-pensylvanica"
+common_name = "Northern bayberry"
+scientific_name = "Morella pensylvanica"
+family = "Myricaceae"
+layer = "shrub"
+lifecycle = "perennial"
+zones = [3, 7]
+height_m = 2.0
+spread_m = 2.0
+sun = ["full", "partial"]
+water = "low"
+functions = ["nitrogen_fixer", "wildlife", "hedge", "erosion_control", "windbreak"]
+edible_parts = ["leaves"]
+notes = "Nitrogen fixer tolerant of poor, sandy and salty soils. Leaves can be used like bay leaves. Waxy berries feed winter birds and were used for candles."
+
+[[plant]]
+key = "camellia-sinensis"
+common_name = "Tea"
+scientific_name = "Camellia sinensis"
+family = "Theaceae"
+layer = "shrub"
+lifecycle = "perennial"
+zones = [7, 9]
+height_m = 2.0
+spread_m = 1.5
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "hedge"]
+edible_parts = ["leaves"]
+notes = "Needs acidic soil. Harvest the top two leaves and bud. Can be kept as a low hedge."
+
+[[plant]]
+key = "salvia-rosmarinus"
+common_name = "Rosemary"
+scientific_name = "Salvia rosmarinus"
+family = "Lamiaceae"
+layer = "shrub"
+lifecycle = "perennial"
+zones = [7, 10]
+height_m = 1.2
+spread_m = 1.2
+sun = ["full"]
+water = "low"
+functions = ["food", "medicinal", "pollinator", "hedge"]
+edible_parts = ["leaves", "flowers"]
+notes = "Needs sharp drainage. Flowers in late winter and spring when forage for bees is scarce."
+
+[[plant]]
+key = "salvia-officinalis"
+common_name = "Sage"
+scientific_name = "Salvia officinalis"
+family = "Lamiaceae"
+layer = "shrub"
+lifecycle = "perennial"
+zones = [5, 8]
+height_m = 0.6
+spread_m = 0.6
+sun = ["full"]
+water = "low"
+functions = ["food", "medicinal", "pollinator"]
+edible_parts = ["leaves", "flowers"]
+notes = "Woody sub-shrub. Replace every 4 to 5 years when it gets leggy. Needs good drainage."
+
+[[plant]]
+key = "lavandula-angustifolia"
+common_name = "English lavender"
+scientific_name = "Lavandula angustifolia"
+family = "Lamiaceae"
+layer = "shrub"
+lifecycle = "perennial"
+zones = [5, 9]
+height_m = 0.6
+spread_m = 0.6
+sun = ["full"]
+water = "low"
+functions = ["food", "medicinal", "pollinator", "insectary"]
+edible_parts = ["flowers"]
+notes = "Outstanding bee plant. Prune after flowering but not into old wood. Dislikes wet winter soil."
+
+# ── Herbaceous ────────────────────────────────────────────────────────────────
+
+[[plant]]
+key = "symphytum-x-uplandicum"
+common_name = "Russian comfrey ('Bocking 14')"
+scientific_name = "Symphytum × uplandicum"
+family = "Boraginaceae"
+layer = "herbaceous"
+lifecycle = "perennial"
+zones = [4, 9]
+height_m = 1.0
+spread_m = 0.9
+sun = ["full", "partial"]
+water = "medium"
+functions = ["dynamic_accumulator", "chop_and_drop", "pollinator", "medicinal"]
+edible_parts = []
+notes = "Cut 3 to 5 times a year for mulch, compost activator or liquid feed. 'Bocking 14' is sterile and won't self-seed, but any root fragment regrows, so site it permanently. Not for eating: contains liver-toxic pyrrolizidine alkaloids. Medicinal use is external only."
+
+[[plant]]
+key = "achillea-millefolium"
+common_name = "Yarrow"
+scientific_name = "Achillea millefolium"
+family = "Asteraceae"
+layer = "herbaceous"
+lifecycle = "perennial"
+zones = [3, 9]
+height_m = 0.6
+spread_m = 0.6
+sun = ["full", "partial"]
+water = "low"
+functions = ["medicinal", "insectary", "dynamic_accumulator", "ground_cover", "pollinator"]
+edible_parts = ["leaves", "flowers"]
+notes = "Flat flower heads attract hoverflies and parasitic wasps. Spreads by rhizomes. Young leaves are edible in small amounts."
+
+[[plant]]
+key = "allium-schoenoprasum"
+common_name = "Chives"
+scientific_name = "Allium schoenoprasum"
+family = "Amaryllidaceae"
+layer = "herbaceous"
+lifecycle = "perennial"
+zones = [3, 9]
+height_m = 0.3
+spread_m = 0.3
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "pollinator"]
+edible_parts = ["leaves", "flowers"]
+notes = "Classic edging around fruit trees. Divide clumps every few years. Flowers are loved by bees."
+
+[[plant]]
+key = "allium-tuberosum"
+common_name = "Garlic chives"
+scientific_name = "Allium tuberosum"
+family = "Amaryllidaceae"
+layer = "herbaceous"
+lifecycle = "perennial"
+zones = [4, 9]
+height_m = 0.5
+spread_m = 0.3
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "pollinator"]
+edible_parts = ["leaves", "flowers"]
+notes = "Late-summer white flowers feed pollinators. Self-seeds heavily; deadhead to control spread."
+
+[[plant]]
+key = "allium-fistulosum"
+common_name = "Welsh onion"
+scientific_name = "Allium fistulosum"
+family = "Amaryllidaceae"
+layer = "herbaceous"
+lifecycle = "perennial"
+zones = [5, 9]
+height_m = 0.5
+spread_m = 0.3
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "pollinator"]
+edible_parts = ["leaves", "stems"]
+notes = "Perennial bunching onion; harvest a few stems at a time and the clump keeps growing."
+
+[[plant]]
+key = "allium-x-proliferum"
+common_name = "Egyptian walking onion"
+scientific_name = "Allium × proliferum"
+family = "Amaryllidaceae"
+layer = "herbaceous"
+lifecycle = "perennial"
+zones = [3, 9]
+height_m = 0.9
+spread_m = 0.3
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food"]
+edible_parts = ["leaves", "roots"]
+notes = "Forms bulblets at the top of the stalk, which bend over and root, slowly 'walking' across the bed."
+
+[[plant]]
+key = "rheum-x-hybridum"
+common_name = "Rhubarb"
+scientific_name = "Rheum × hybridum"
+family = "Polygonaceae"
+layer = "herbaceous"
+lifecycle = "perennial"
+zones = [3, 8]
+height_m = 1.0
+spread_m = 1.2
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "chop_and_drop"]
+edible_parts = ["stems"]
+notes = "Only the stalks are edible; leaves are toxic (oxalic acid) but fine as mulch. Needs winter cold. Don't harvest in the first year."
+
+[[plant]]
+key = "asparagus-officinalis"
+common_name = "Asparagus"
+scientific_name = "Asparagus officinalis"
+family = "Asparagaceae"
+layer = "herbaceous"
+lifecycle = "perennial"
+zones = [3, 8]
+height_m = 1.5
+spread_m = 0.6
+sun = ["full"]
+water = "medium"
+functions = ["food"]
+edible_parts = ["shoots"]
+notes = "Crowns produce for 20 years or more. Wait 2 to 3 years before full harvest. Berries are toxic."
+
+[[plant]]
+key = "cynara-scolymus"
+common_name = "Globe artichoke"
+scientific_name = "Cynara cardunculus var. scolymus"
+family = "Asteraceae"
+layer = "herbaceous"
+lifecycle = "perennial"
+zones = [7, 10]
+height_m = 1.5
+spread_m = 1.2
+sun = ["full"]
+water = "medium"
+functions = ["food", "pollinator", "chop_and_drop"]
+edible_parts = ["flowers"]
+notes = "Harvest flower buds before they open; let a few bloom for bees. Mulch the crowns heavily where winters are cold."
+
+[[plant]]
+key = "levisticum-officinale"
+common_name = "Lovage"
+scientific_name = "Levisticum officinale"
+family = "Apiaceae"
+layer = "herbaceous"
+lifecycle = "perennial"
+zones = [4, 8]
+height_m = 2.0
+spread_m = 1.0
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "insectary"]
+edible_parts = ["leaves", "seed", "stems"]
+notes = "Strong celery flavour; a little goes a long way. Umbels attract beneficial wasps and hoverflies."
+
+[[plant]]
+key = "rumex-acetosa"
+common_name = "Garden sorrel"
+scientific_name = "Rumex acetosa"
+family = "Polygonaceae"
+layer = "herbaceous"
+lifecycle = "perennial"
+zones = [3, 9]
+height_m = 0.6
+spread_m = 0.4
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food"]
+edible_parts = ["leaves"]
+notes = "Lemony early-spring green. Contains oxalic acid; eat in moderation. Remove flower stalks to prolong leaf production."
+
+[[plant]]
+key = "blitum-bonus-henricus"
+common_name = "Good King Henry"
+scientific_name = "Blitum bonus-henricus"
+family = "Amaranthaceae"
+layer = "herbaceous"
+lifecycle = "perennial"
+zones = [3, 9]
+height_m = 0.6
+spread_m = 0.4
+sun = ["partial", "full"]
+water = "medium"
+functions = ["food"]
+edible_parts = ["leaves", "shoots"]
+notes = "Perennial spinach substitute for shady spots. Best cooked, which reduces oxalates and saponins."
+
+[[plant]]
+key = "crambe-maritima"
+common_name = "Sea kale"
+scientific_name = "Crambe maritima"
+family = "Brassicaceae"
+layer = "herbaceous"
+lifecycle = "perennial"
+zones = [4, 8]
+height_m = 0.7
+spread_m = 0.8
+sun = ["full"]
+water = "low"
+functions = ["food", "pollinator"]
+edible_parts = ["leaves", "shoots", "flowers"]
+notes = "Blanched spring shoots are a delicacy. Salt and drought tolerant. Long-lived once established."
+
+[[plant]]
+key = "hemerocallis-fulva"
+common_name = "Orange daylily"
+scientific_name = "Hemerocallis fulva"
+family = "Asphodelaceae"
+layer = "herbaceous"
+lifecycle = "perennial"
+zones = [3, 9]
+height_m = 1.0
+spread_m = 1.0
+sun = ["full", "partial"]
+water = "low"
+functions = ["food", "erosion_control", "ground_cover"]
+edible_parts = ["flowers", "shoots", "roots"]
+notes = "Buds, flowers, young shoots and tubers are edible; try a small amount first, as some people react. Spreads aggressively and is invasive in parts of North America. Highly toxic to cats."
+
+[[plant]]
+key = "monarda-fistulosa"
+common_name = "Wild bergamot"
+scientific_name = "Monarda fistulosa"
+family = "Lamiaceae"
+layer = "herbaceous"
+lifecycle = "perennial"
+zones = [3, 9]
+height_m = 1.0
+spread_m = 0.6
+sun = ["full", "partial"]
+water = "low"
+functions = ["food", "medicinal", "pollinator", "insectary"]
+edible_parts = ["leaves", "flowers"]
+notes = "Top-tier native pollinator plant. Oregano-like leaves for tea and seasoning. Spreads by rhizomes."
+
+[[plant]]
+key = "echinacea-purpurea"
+common_name = "Purple coneflower"
+scientific_name = "Echinacea purpurea"
+family = "Asteraceae"
+layer = "herbaceous"
+lifecycle = "perennial"
+zones = [3, 9]
+height_m = 1.0
+spread_m = 0.5
+sun = ["full", "partial"]
+water = "low"
+functions = ["medicinal", "pollinator", "wildlife"]
+edible_parts = []
+notes = "Leave seed heads standing over winter for finches. Drought tolerant once established."
+
+[[plant]]
+key = "agastache-foeniculum"
+common_name = "Anise hyssop"
+scientific_name = "Agastache foeniculum"
+family = "Lamiaceae"
+layer = "herbaceous"
+lifecycle = "perennial"
+zones = [4, 9]
+height_m = 1.0
+spread_m = 0.5
+sun = ["full", "partial"]
+water = "low"
+functions = ["food", "medicinal", "pollinator", "insectary"]
+edible_parts = ["leaves", "flowers"]
+notes = "Long-flowering bee magnet with liquorice-scented leaves for tea. Short-lived but self-seeds."
+
+[[plant]]
+key = "pycnanthemum-virginianum"
+common_name = "Virginia mountain mint"
+scientific_name = "Pycnanthemum virginianum"
+family = "Lamiaceae"
+layer = "herbaceous"
+lifecycle = "perennial"
+zones = [3, 8]
+height_m = 0.9
+spread_m = 0.6
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "pollinator", "insectary"]
+edible_parts = ["leaves"]
+notes = "Attracts a huge diversity of pollinators and predatory wasps. Minty leaves for tea. Spreads, but less than true mints."
+
+[[plant]]
+key = "melissa-officinalis"
+common_name = "Lemon balm"
+scientific_name = "Melissa officinalis"
+family = "Lamiaceae"
+layer = "herbaceous"
+lifecycle = "perennial"
+zones = [4, 9]
+height_m = 0.6
+spread_m = 0.6
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "medicinal", "pollinator"]
+edible_parts = ["leaves"]
+notes = "Calming tea herb. Self-seeds freely; cut back after flowering."
+
+[[plant]]
+key = "mentha-spicata"
+common_name = "Spearmint"
+scientific_name = "Mentha spicata"
+family = "Lamiaceae"
+layer = "herbaceous"
+lifecycle = "perennial"
+zones = [4, 9]
+height_m = 0.6
+spread_m = 1.0
+sun = ["full", "partial"]
+water = "high"
+functions = ["food", "medicinal", "pollinator", "ground_cover"]
+edible_parts = ["leaves"]
+notes = "Spreads aggressively by runners. Contain it with a barrier or let it fill a damp corner as ground cover."
+
+[[plant]]
+key = "origanum-vulgare"
+common_name = "Oregano"
+scientific_name = "Origanum vulgare"
+family = "Lamiaceae"
+layer = "herbaceous"
+lifecycle = "perennial"
+zones = [4, 9]
+height_m = 0.5
+spread_m = 0.5
+sun = ["full"]
+water = "low"
+functions = ["food", "medicinal", "pollinator", "ground_cover"]
+edible_parts = ["leaves", "flowers"]
+notes = "Bees and butterflies love the summer flowers. Spreads slowly into a mat in dry, sunny spots."
+
+[[plant]]
+key = "thymus-vulgaris"
+common_name = "Common thyme"
+scientific_name = "Thymus vulgaris"
+family = "Lamiaceae"
+layer = "herbaceous"
+lifecycle = "perennial"
+zones = [5, 9]
+height_m = 0.3
+spread_m = 0.4
+sun = ["full"]
+water = "low"
+functions = ["food", "medicinal", "pollinator"]
+edible_parts = ["leaves", "flowers"]
+notes = "Needs sharp drainage. Trim after flowering to keep compact."
+
+[[plant]]
+key = "myrrhis-odorata"
+common_name = "Sweet cicely"
+scientific_name = "Myrrhis odorata"
+family = "Apiaceae"
+layer = "herbaceous"
+lifecycle = "perennial"
+zones = [3, 7]
+height_m = 1.0
+spread_m = 0.6
+sun = ["partial", "shade"]
+water = "medium"
+functions = ["food", "insectary", "pollinator"]
+edible_parts = ["leaves", "seed", "roots"]
+notes = "Aniseed-flavoured woodland herb for shady spots. Leaves sweeten tart fruit when cooked. Make sure of the identification, as some wild Apiaceae are deadly."
+
+[[plant]]
+key = "urtica-dioica"
+common_name = "Stinging nettle"
+scientific_name = "Urtica dioica"
+family = "Urticaceae"
+layer = "herbaceous"
+lifecycle = "perennial"
+zones = [3, 10]
+height_m = 1.2
+spread_m = 1.0
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "medicinal", "dynamic_accumulator", "wildlife", "chop_and_drop"]
+edible_parts = ["leaves"]
+notes = "Cooking or drying removes the sting. Makes a nitrogen-rich liquid feed. Larval food for several butterflies. Spreads by rhizomes."
+
+[[plant]]
+key = "taraxacum-officinale"
+common_name = "Dandelion"
+scientific_name = "Taraxacum officinale"
+family = "Asteraceae"
+layer = "herbaceous"
+lifecycle = "perennial"
+zones = [3, 10]
+height_m = 0.3
+spread_m = 0.3
+sun = ["full", "partial"]
+water = "low"
+functions = ["food", "medicinal", "dynamic_accumulator", "pollinator"]
+edible_parts = ["leaves", "flowers", "roots"]
+notes = "Deep taproot breaks compacted soil. Early flowers are valuable bee forage. Every part is edible."
+
+[[plant]]
+key = "cichorium-intybus"
+common_name = "Chicory"
+scientific_name = "Cichorium intybus"
+family = "Asteraceae"
+layer = "herbaceous"
+lifecycle = "perennial"
+zones = [3, 9]
+height_m = 1.2
+spread_m = 0.5
+sun = ["full"]
+water = "low"
+functions = ["food", "dynamic_accumulator", "pollinator"]
+edible_parts = ["leaves", "roots", "flowers"]
+notes = "Deep taproot opens compacted subsoil. Bitter leaves; roasted roots make a coffee substitute. Good pasture herb."
+
+[[plant]]
+key = "lupinus-perennis"
+common_name = "Sundial lupine"
+scientific_name = "Lupinus perennis"
+family = "Fabaceae"
+layer = "herbaceous"
+lifecycle = "perennial"
+zones = [3, 8]
+height_m = 0.6
+spread_m = 0.4
+sun = ["full"]
+water = "low"
+functions = ["nitrogen_fixer", "pollinator", "wildlife"]
+edible_parts = []
+notes = "Native nitrogen fixer for sandy, acidic soils. Sole host of the endangered Karner blue butterfly. Seeds and foliage are toxic."
+
+[[plant]]
+key = "baptisia-australis"
+common_name = "Blue false indigo"
+scientific_name = "Baptisia australis"
+family = "Fabaceae"
+layer = "herbaceous"
+lifecycle = "perennial"
+zones = [3, 9]
+height_m = 1.2
+spread_m = 1.0
+sun = ["full", "partial"]
+water = "low"
+functions = ["nitrogen_fixer", "pollinator"]
+edible_parts = []
+notes = "Long-lived, drought-tolerant nitrogen fixer. Slow to establish and resents moving. All parts are toxic."
+
+[[plant]]
+key = "foeniculum-vulgare"
+common_name = "Fennel"
+scientific_name = "Foeniculum vulgare"
+family = "Apiaceae"
+layer = "herbaceous"
+lifecycle = "perennial"
+zones = [5, 10]
+height_m = 1.8
+spread_m = 0.6
+sun = ["full"]
+water = "low"
+functions = ["food", "medicinal", "insectary", "pollinator"]
+edible_parts = ["leaves", "seed", "stems", "flowers"]
+notes = "Umbels attract hoverflies and parasitic wasps. Self-seeds and is invasive in California and parts of Australia. Inhibits growth of some nearby plants."
+
+[[plant]]
+key = "borago-officinalis"
+common_name = "Borage"
+scientific_name = "Borago officinalis"
+family = "Boraginaceae"
+layer = "herbaceous"
+lifecycle = "annual"
+height_m = 0.6
+spread_m = 0.5
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "pollinator", "dynamic_accumulator", "chop_and_drop"]
+edible_parts = ["flowers", "leaves"]
+notes = "Bees work the flowers all day. Self-seeds reliably. Eat leaves only in moderation; they contain small amounts of pyrrolizidine alkaloids."
+
+[[plant]]
+key = "calendula-officinalis"
+common_name = "Pot marigold"
+scientific_name = "Calendula officinalis"
+family = "Asteraceae"
+layer = "herbaceous"
+lifecycle = "annual"
+height_m = 0.5
+spread_m = 0.4
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "medicinal", "insectary", "pollinator"]
+edible_parts = ["flowers"]
+notes = "Long-blooming. Petals colour and garnish food. Used in skin salves. Self-seeds."
+
+[[plant]]
+key = "anethum-graveolens"
+common_name = "Dill"
+scientific_name = "Anethum graveolens"
+family = "Apiaceae"
+layer = "herbaceous"
+lifecycle = "annual"
+height_m = 1.0
+spread_m = 0.3
+sun = ["full"]
+water = "medium"
+functions = ["food", "insectary"]
+edible_parts = ["leaves", "seed", "flowers"]
+notes = "Umbels attract beneficial insects. Host for swallowtail caterpillars. Sow successionally; bolts in heat."
+
+[[plant]]
+key = "zea-mays"
+common_name = "Maize (corn)"
+scientific_name = "Zea mays"
+family = "Poaceae"
+layer = "herbaceous"
+lifecycle = "annual"
+height_m = 2.5
+spread_m = 0.5
+sun = ["full"]
+water = "medium"
+functions = ["food"]
+edible_parts = ["seed"]
+notes = "Heavy feeder. Plant in blocks for wind pollination. In a Three Sisters planting, stalks support climbing beans while squash shades the ground."
+
+[[plant]]
+key = "vicia-faba"
+common_name = "Fava bean"
+scientific_name = "Vicia faba"
+family = "Fabaceae"
+layer = "herbaceous"
+lifecycle = "annual"
+height_m = 1.2
+spread_m = 0.4
+sun = ["full"]
+water = "medium"
+functions = ["food", "nitrogen_fixer", "pollinator", "chop_and_drop"]
+edible_parts = ["seed", "leaves", "fruit"]
+notes = "Cool-season crop and winter cover crop. Young tops are edible. Can trigger haemolytic anaemia in people with G6PD deficiency (favism)."
+
+[[plant]]
+key = "fagopyrum-esculentum"
+common_name = "Buckwheat"
+scientific_name = "Fagopyrum esculentum"
+family = "Polygonaceae"
+layer = "herbaceous"
+lifecycle = "annual"
+height_m = 0.8
+spread_m = 0.3
+sun = ["full"]
+water = "low"
+functions = ["food", "pollinator", "insectary", "dynamic_accumulator", "chop_and_drop"]
+edible_parts = ["seed", "leaves"]
+notes = "Fast summer cover crop: smothers weeds and flowers in about 6 weeks. Good at making phosphorus available. Cut before it sets seed."
+
+[[plant]]
+key = "phacelia-tanacetifolia"
+common_name = "Phacelia"
+scientific_name = "Phacelia tanacetifolia"
+family = "Boraginaceae"
+layer = "herbaceous"
+lifecycle = "annual"
+height_m = 0.8
+spread_m = 0.3
+sun = ["full"]
+water = "low"
+functions = ["pollinator", "insectary", "chop_and_drop"]
+edible_parts = []
+notes = "One of the best bee plants. Quick green manure. Unrelated to most crops, so it fits into any rotation."
+
+[[plant]]
+key = "helianthus-annuus"
+common_name = "Sunflower"
+scientific_name = "Helianthus annuus"
+family = "Asteraceae"
+layer = "herbaceous"
+lifecycle = "annual"
+height_m = 2.5
+spread_m = 0.6
+sun = ["full"]
+water = "medium"
+functions = ["food", "pollinator", "wildlife", "windbreak"]
+edible_parts = ["seed", "flowers"]
+notes = "Seeds for people and poultry. Tall stalks make a summer windbreak or bean trellis."
+
+[[plant]]
+key = "solanum-lycopersicum"
+common_name = "Tomato"
+scientific_name = "Solanum lycopersicum"
+family = "Solanaceae"
+layer = "herbaceous"
+lifecycle = "annual"
+height_m = 1.8
+spread_m = 0.6
+sun = ["full"]
+water = "medium"
+functions = ["food"]
+edible_parts = ["fruit"]
+notes = "Frost tender; plant out after the last frost. Leaves are toxic. Very sensitive to juglone; keep away from walnuts."
+
+[[plant]]
+key = "brassica-oleracea-acephala"
+common_name = "Kale"
+scientific_name = "Brassica oleracea var. acephala"
+family = "Brassicaceae"
+layer = "herbaceous"
+lifecycle = "biennial"
+height_m = 0.9
+spread_m = 0.6
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "pollinator"]
+edible_parts = ["leaves", "flowers", "shoots"]
+notes = "Frost sweetens the leaves. Flower shoots in its second spring are edible and feed bees."
+
+# ── Groundcover ───────────────────────────────────────────────────────────────
+
+[[plant]]
+key = "trifolium-repens"
+common_name = "White clover"
+scientific_name = "Trifolium repens"
+family = "Fabaceae"
+layer = "groundcover"
+lifecycle = "perennial"
+zones = [3, 10]
+height_m = 0.2
+spread_m = 0.5
+sun = ["full", "partial"]
+water = "medium"
+functions = ["nitrogen_fixer", "ground_cover", "pollinator", "erosion_control"]
+edible_parts = ["flowers", "leaves"]
+notes = "Living mulch for orchards and paths. Tolerates foot traffic and mowing."
+
+[[plant]]
+key = "trifolium-incarnatum"
+common_name = "Crimson clover"
+scientific_name = "Trifolium incarnatum"
+family = "Fabaceae"
+layer = "groundcover"
+lifecycle = "annual"
+height_m = 0.5
+spread_m = 0.3
+sun = ["full", "partial"]
+water = "medium"
+functions = ["nitrogen_fixer", "ground_cover", "pollinator", "chop_and_drop", "erosion_control"]
+edible_parts = ["flowers"]
+notes = "Winter cover crop sown in late summer or autumn. Cut at flowering to release nitrogen."
+
+[[plant]]
+key = "fragaria-x-ananassa"
+common_name = "Garden strawberry"
+scientific_name = "Fragaria × ananassa"
+family = "Rosaceae"
+layer = "groundcover"
+lifecycle = "perennial"
+zones = [3, 9]
+height_m = 0.25
+spread_m = 0.4
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "ground_cover", "pollinator"]
+edible_parts = ["fruit", "leaves"]
+notes = "Spreads by runners to cover the ground. Renew plants every 3 to 4 years from runners."
+
+[[plant]]
+key = "fragaria-vesca"
+common_name = "Alpine strawberry"
+scientific_name = "Fragaria vesca"
+family = "Rosaceae"
+layer = "groundcover"
+lifecycle = "perennial"
+zones = [3, 9]
+height_m = 0.2
+spread_m = 0.3
+sun = ["partial", "full"]
+water = "medium"
+functions = ["food", "ground_cover", "pollinator"]
+edible_parts = ["fruit", "leaves"]
+notes = "Small, intensely flavoured fruit all summer. Tolerates woodland-edge shade. Many forms make few or no runners."
+
+[[plant]]
+key = "thymus-serpyllum"
+common_name = "Creeping thyme"
+scientific_name = "Thymus serpyllum"
+family = "Lamiaceae"
+layer = "groundcover"
+lifecycle = "perennial"
+zones = [4, 8]
+height_m = 0.1
+spread_m = 0.5
+sun = ["full"]
+water = "low"
+functions = ["food", "ground_cover", "pollinator"]
+edible_parts = ["leaves", "flowers"]
+notes = "Tough, fragrant mat between stepping stones and on dry banks."
+
+[[plant]]
+key = "galium-odoratum"
+common_name = "Sweet woodruff"
+scientific_name = "Galium odoratum"
+family = "Rubiaceae"
+layer = "groundcover"
+lifecycle = "perennial"
+zones = [4, 8]
+height_m = 0.2
+spread_m = 0.5
+sun = ["shade", "partial"]
+water = "medium"
+functions = ["ground_cover", "pollinator"]
+edible_parts = ["leaves"]
+notes = "Carpets deep shade under trees. Dried leaves flavour drinks; use sparingly because of coumarin."
+
+[[plant]]
+key = "vaccinium-vitis-idaea"
+common_name = "Lingonberry"
+scientific_name = "Vaccinium vitis-idaea"
+family = "Ericaceae"
+layer = "groundcover"
+lifecycle = "perennial"
+zones = [2, 7]
+height_m = 0.3
+spread_m = 0.5
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "ground_cover", "wildlife"]
+edible_parts = ["fruit"]
+notes = "Evergreen; needs acidic soil like blueberries. Tart berries keep well."
+
+[[plant]]
+key = "gaultheria-procumbens"
+common_name = "Wintergreen"
+scientific_name = "Gaultheria procumbens"
+family = "Ericaceae"
+layer = "groundcover"
+lifecycle = "perennial"
+zones = [3, 8]
+height_m = 0.15
+spread_m = 0.5
+sun = ["shade", "partial"]
+water = "medium"
+functions = ["food", "ground_cover", "wildlife"]
+edible_parts = ["fruit", "leaves"]
+notes = "Evergreen groundcover for acidic shade. Leaves contain methyl salicylate; use for tea in moderation and avoid if allergic to aspirin."
+
+[[plant]]
+key = "allium-tricoccum"
+common_name = "Ramps (wild leek)"
+scientific_name = "Allium tricoccum"
+family = "Amaryllidaceae"
+layer = "groundcover"
+lifecycle = "perennial"
+zones = [3, 7]
+height_m = 0.3
+spread_m = 0.2
+sun = ["shade", "partial"]
+water = "medium"
+functions = ["food"]
+edible_parts = ["leaves", "roots"]
+notes = "Spring ephemeral for deciduous woodland. Very slow to establish; harvest one leaf per plant to keep the patch going. Wild populations are overharvested in many areas."
+
+[[plant]]
+key = "portulaca-oleracea"
+common_name = "Purslane"
+scientific_name = "Portulaca oleracea"
+family = "Portulacaceae"
+layer = "groundcover"
+lifecycle = "annual"
+height_m = 0.1
+spread_m = 0.4
+sun = ["full"]
+water = "low"
+functions = ["food", "ground_cover"]
+edible_parts = ["leaves", "stems", "seed"]
+notes = "Succulent summer green high in omega-3 fatty acids. Thrives in heat. Self-seeds."
+
+[[plant]]
+key = "tropaeolum-majus"
+common_name = "Nasturtium"
+scientific_name = "Tropaeolum majus"
+family = "Tropaeolaceae"
+layer = "groundcover"
+lifecycle = "annual"
+height_m = 0.3
+spread_m = 1.0
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "ground_cover", "pollinator", "insectary"]
+edible_parts = ["leaves", "flowers", "seed"]
+notes = "Peppery leaves and flowers. Often used as an aphid trap crop. Climbing types scramble up fences."
+
+# ── Vines ─────────────────────────────────────────────────────────────────────
+
+[[plant]]
+key = "vitis-vinifera"
+common_name = "Grape"
+scientific_name = "Vitis vinifera"
+family = "Vitaceae"
+layer = "vine"
+lifecycle = "perennial"
+zones = [6, 9]
+height_m = 10.0
+spread_m = 3.0
+sun = ["full"]
+water = "low"
+functions = ["food", "wildlife"]
+edible_parts = ["fruit", "leaves"]
+notes = "Needs a sturdy trellis or pergola and annual winter pruning. In colder regions choose American hybrids such as 'Concord' (zone 5)."
+
+[[plant]]
+key = "actinidia-arguta"
+common_name = "Hardy kiwi"
+scientific_name = "Actinidia arguta"
+family = "Actinidiaceae"
+layer = "vine"
+lifecycle = "perennial"
+zones = [4, 8]
+height_m = 10.0
+spread_m = 3.0
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food"]
+edible_parts = ["fruit"]
+notes = "Grape-sized smooth-skinned kiwis. Most cultivars need a male plant (one per 6 to 8 females); 'Issai' is self-fertile. Very vigorous; give it a strong arbour."
+
+[[plant]]
+key = "actinidia-deliciosa"
+common_name = "Kiwifruit"
+scientific_name = "Actinidia deliciosa"
+family = "Actinidiaceae"
+layer = "vine"
+lifecycle = "perennial"
+zones = [7, 9]
+height_m = 9.0
+spread_m = 3.0
+sun = ["full"]
+water = "medium"
+functions = ["food"]
+edible_parts = ["fruit"]
+notes = "Needs male and female vines and a long frost-free season. Takes 3 to 5 years to fruit."
+
+[[plant]]
+key = "humulus-lupulus"
+common_name = "Hops"
+scientific_name = "Humulus lupulus"
+family = "Cannabaceae"
+layer = "vine"
+lifecycle = "perennial"
+zones = [3, 8]
+height_m = 6.0
+spread_m = 1.0
+sun = ["full"]
+water = "medium"
+functions = ["food", "medicinal", "chop_and_drop"]
+edible_parts = ["flowers", "shoots"]
+notes = "Dies back each winter. Spring shoots are eaten like asparagus. Female cones are used for brewing. Cones are toxic to dogs."
+
+[[plant]]
+key = "passiflora-incarnata"
+common_name = "Maypop"
+scientific_name = "Passiflora incarnata"
+family = "Passifloraceae"
+layer = "vine"
+lifecycle = "perennial"
+zones = [6, 10]
+height_m = 6.0
+spread_m = 2.0
+sun = ["full", "partial"]
+water = "low"
+functions = ["food", "medicinal", "pollinator", "wildlife"]
+edible_parts = ["fruit", "leaves", "flowers"]
+notes = "Hardiest passionfruit; dies back to the ground in winter. Larval host for fritillary butterflies. Suckers widely."
+
+[[plant]]
+key = "schisandra-chinensis"
+common_name = "Schisandra (magnolia vine)"
+scientific_name = "Schisandra chinensis"
+family = "Schisandraceae"
+layer = "vine"
+lifecycle = "perennial"
+zones = [4, 8]
+height_m = 8.0
+spread_m = 2.0
+sun = ["partial", "shade"]
+water = "medium"
+functions = ["food", "medicinal"]
+edible_parts = ["fruit"]
+notes = "Shade-tolerant vine for the woodland edge. Tart 'five-flavour' berries are used in tonics. Most plants need a partner of the opposite sex."
+
+[[plant]]
+key = "apios-americana"
+common_name = "Groundnut"
+scientific_name = "Apios americana"
+family = "Fabaceae"
+layer = "vine"
+lifecycle = "perennial"
+zones = [3, 9]
+height_m = 3.0
+spread_m = 1.0
+sun = ["full", "partial"]
+water = "high"
+functions = ["food", "nitrogen_fixer", "pollinator"]
+edible_parts = ["roots", "seed"]
+notes = "Nitrogen-fixing vine with edible tubers strung along its roots; always cook them. Tubers take 2 to 3 years to size up. Some people are allergic."
+
+[[plant]]
+key = "phaseolus-coccineus"
+common_name = "Scarlet runner bean"
+scientific_name = "Phaseolus coccineus"
+family = "Fabaceae"
+layer = "vine"
+lifecycle = "annual"
+height_m = 3.0
+spread_m = 0.5
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "nitrogen_fixer", "pollinator"]
+edible_parts = ["seed", "fruit", "flowers"]
+notes = "Red flowers attract hummingbirds and bees. Perennial from its tuberous roots in frost-free areas. Cook dry beans thoroughly."
+
+[[plant]]
+key = "phaseolus-vulgaris"
+common_name = "Pole bean"
+scientific_name = "Phaseolus vulgaris"
+family = "Fabaceae"
+layer = "vine"
+lifecycle = "annual"
+height_m = 2.5
+spread_m = 0.3
+sun = ["full"]
+water = "medium"
+functions = ["food", "nitrogen_fixer"]
+edible_parts = ["fruit", "seed"]
+notes = "The climbing 'sister' in a Three Sisters planting. Raw dry beans are toxic; cook them thoroughly."
+
+[[plant]]
+key = "cucurbita-maxima"
+common_name = "Winter squash"
+scientific_name = "Cucurbita maxima"
+family = "Cucurbitaceae"
+layer = "vine"
+lifecycle = "annual"
+height_m = 0.6
+spread_m = 4.0
+sun = ["full"]
+water = "medium"
+functions = ["food", "ground_cover", "pollinator"]
+edible_parts = ["fruit", "seed", "flowers"]
+notes = "Sprawling vines shade out weeds in a Three Sisters planting. Cures for long winter storage."
+
+[[plant]]
+key = "ipomoea-batatas"
+common_name = "Sweet potato"
+scientific_name = "Ipomoea batatas"
+family = "Convolvulaceae"
+layer = "vine"
+lifecycle = "annual"
+height_m = 0.4
+spread_m = 2.0
+sun = ["full"]
+water = "medium"
+functions = ["food", "ground_cover"]
+edible_parts = ["roots", "leaves"]
+notes = "Needs a long, hot season. Vines make dense summer ground cover. Leaves are a nutritious cooked green."
+
+# ── Root layer ────────────────────────────────────────────────────────────────
+
+[[plant]]
+key = "helianthus-tuberosus"
+common_name = "Jerusalem artichoke (sunchoke)"
+scientific_name = "Helianthus tuberosus"
+family = "Asteraceae"
+layer = "root"
+lifecycle = "perennial"
+zones = [3, 9]
+height_m = 2.5
+spread_m = 0.6
+sun = ["full"]
+water = "medium"
+functions = ["food", "pollinator", "windbreak", "chop_and_drop", "wildlife"]
+edible_parts = ["roots"]
+notes = "Extremely productive and almost impossible to eradicate. Plant where it can spread. Tubers are rich in inulin, which causes flatulence in some people."
+
+[[plant]]
+key = "smallanthus-sonchifolius"
+common_name = "Yacon"
+scientific_name = "Smallanthus sonchifolius"
+family = "Asteraceae"
+layer = "root"
+lifecycle = "perennial"
+zones = [8, 11]
+height_m = 1.8
+spread_m = 1.0
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "chop_and_drop"]
+edible_parts = ["roots", "leaves"]
+notes = "Crisp, sweet tubers eaten raw. In cold areas, lift and store the crowns over winter and replant in spring."
+
+[[plant]]
+key = "sium-sisarum"
+common_name = "Skirret"
+scientific_name = "Sium sisarum"
+family = "Apiaceae"
+layer = "root"
+lifecycle = "perennial"
+zones = [5, 9]
+height_m = 1.0
+spread_m = 0.5
+sun = ["full", "partial"]
+water = "high"
+functions = ["food", "insectary"]
+edible_parts = ["roots"]
+notes = "Clusters of sweet, finger-like roots. Divide the crowns and replant some for next year. Likes moist soil."
+
+[[plant]]
+key = "oxalis-tuberosa"
+common_name = "Oca"
+scientific_name = "Oxalis tuberosa"
+family = "Oxalidaceae"
+layer = "root"
+lifecycle = "perennial"
+zones = [8, 10]
+height_m = 0.4
+spread_m = 0.6
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food"]
+edible_parts = ["roots", "leaves"]
+notes = "Andean tuber; tubers form only as days shorten in autumn, so it needs a long frost-free autumn. Grown as an annual from tubers in cooler areas."
+
+[[plant]]
+key = "allium-sativum"
+common_name = "Garlic"
+scientific_name = "Allium sativum"
+family = "Amaryllidaceae"
+layer = "root"
+lifecycle = "perennial"
+zones = [3, 9]
+height_m = 0.6
+spread_m = 0.15
+sun = ["full"]
+water = "medium"
+functions = ["food", "medicinal"]
+edible_parts = ["roots", "leaves", "flowers"]
+notes = "Usually grown as an annual crop: plant cloves in autumn, harvest in summer. Hardneck types produce edible scapes."
+
+[[plant]]
+key = "armoracia-rusticana"
+common_name = "Horseradish"
+scientific_name = "Armoracia rusticana"
+family = "Brassicaceae"
+layer = "root"
+lifecycle = "perennial"
+zones = [3, 9]
+height_m = 0.9
+spread_m = 0.6
+sun = ["full", "partial"]
+water = "medium"
+functions = ["food", "medicinal", "dynamic_accumulator"]
+edible_parts = ["roots", "leaves"]
+notes = "Any root fragment regrows, so plant it where it can stay. Grate roots fresh for the strongest flavour."
+
+[[plant]]
+key = "camassia-quamash"
+common_name = "Camas"
+scientific_name = "Camassia quamash"
+family = "Asparagaceae"
+layer = "root"
+lifecycle = "perennial"
+zones = [4, 8]
+height_m = 0.6
+spread_m = 0.2
+sun = ["full", "partial"]
+water = "high"
+functions = ["food", "pollinator"]
+edible_parts = ["roots"]
+notes = "Bulbs are a traditional staple of the Pacific Northwest, slow-cooked for many hours. Don't confuse with highly toxic death camas, which grows in similar places."
+
+[[plant]]
+key = "solanum-tuberosum"
+common_name = "Potato"
+scientific_name = "Solanum tuberosum"
+family = "Solanaceae"
+layer = "root"
+lifecycle = "annual"
+height_m = 0.7
+spread_m = 0.5
+sun = ["full"]
+water = "medium"
+functions = ["food"]
+edible_parts = ["roots"]
+notes = "Hill or mulch heavily to keep tubers out of the light. Green tubers and all above-ground parts are toxic."
+
+[[plant]]
+key = "raphanus-sativus-longipinnatus"
+common_name = "Daikon (tillage radish)"
+scientific_name = "Raphanus sativus var. longipinnatus"
+family = "Brassicaceae"
+layer = "root"
+lifecycle = "annual"
+height_m = 0.5
+spread_m = 0.3
+sun = ["full"]
+water = "medium"
+functions = ["food", "chop_and_drop", "dynamic_accumulator", "pollinator"]
+edible_parts = ["roots", "leaves", "fruit"]
+notes = "Sown in late summer, its long root breaks compacted subsoil and rots in place over winter. Young seed pods are edible."
+
+# ── Fungi ─────────────────────────────────────────────────────────────────────
+
+[[plant]]
+key = "stropharia-rugosoannulata"
+common_name = "Wine cap mushroom"
+scientific_name = "Stropharia rugosoannulata"
+family = "Strophariaceae"
+layer = "fungal"
+lifecycle = "perennial"
+height_m = 0.15
+spread_m = 1.0
+sun = ["partial", "shade"]
+water = "high"
+functions = ["food"]
+edible_parts = ["mushroom"]
+notes = "Grows in hardwood wood-chip beds and paths, building rich soil as it decomposes them. Pairs well with vegetables and berries. Add fresh chips each year."
+
+[[plant]]
+key = "pleurotus-ostreatus"
+common_name = "Oyster mushroom"
+scientific_name = "Pleurotus ostreatus"
+family = "Pleurotaceae"
+layer = "fungal"
+lifecycle = "perennial"
+height_m = 0.1
+spread_m = 0.3
+sun = ["shade", "partial"]
+water = "high"
+functions = ["food"]
+edible_parts = ["mushroom"]
+notes = "Grows on straw, logs or stumps of soft hardwoods such as poplar and willow. Fast to fruit and forgiving for beginners."
+
+[[plant]]
+key = "lentinula-edodes"
+common_name = "Shiitake"
+scientific_name = "Lentinula edodes"
+family = "Omphalotaceae"
+layer = "fungal"
+lifecycle = "perennial"
+height_m = 0.1
+spread_m = 0.3
+sun = ["shade"]
+water = "high"
+functions = ["food", "medicinal"]
+edible_parts = ["mushroom"]
+notes = "Inoculate freshly cut oak or other hardwood logs and keep them in shade. Logs fruit for 3 to 6 years. Raw or undercooked shiitake can cause a rash in some people."
