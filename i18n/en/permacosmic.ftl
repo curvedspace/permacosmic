@@ -245,6 +245,56 @@ unit-items = items
 unit-bunches = bunches
 unit-l = litres
 
+## Site map
+
+site-map = Site Map
+site-map-loading = Loading the site map…
+site-map-load-error = Couldn't load the site map: { $error }
+site-map-save-error = Couldn't save the site map: { $error }
+site-map-zoom-in = Zoom in
+site-map-zoom-out = Zoom out
+site-map-fit = Show everything
+site-map-grid = Grid
+site-map-start = Select an area below and draw its outline, or add a background picture such as an aerial photo to trace over.
+site-map-areas = Areas
+site-map-no-areas = Add areas on the Homestead page to draw them here.
+site-map-on-map = On the map
+site-map-not-on-map = Not on the map yet
+site-map-drawing = Drawing { $area }
+site-map-drawing-help = Click on the map to add corners. Click the first corner or press Enter to finish, Backspace removes the last corner and Escape cancels. Drag with the right mouse button to move the map.
+site-map-corners = { $count ->
+    [one] { $count } corner
+   *[other] { $count } corners
+}
+site-map-finish = Finish
+site-map-undo = Undo Corner
+site-map-placing = Placing { $planting }
+site-map-placing-help = Click on the map where it grows. Escape cancels.
+site-map-measured = Outline: { $size } m²
+site-map-recorded = Recorded size: { $size } m²
+site-map-use-measured = Use Outline Size
+site-map-corner-help = Drag the corners on the map to adjust the outline.
+site-map-redraw = Redraw Outline
+site-map-remove-outline = Remove Outline
+site-map-no-outline = This area isn't on the map yet.
+site-map-draw = Draw Outline
+site-map-plantings = Plantings
+site-map-place = Place
+site-map-show = Show
+site-map-move = Move
+site-map-remove-planting = Remove from Map
+site-map-spread = Drawn { $spread } m wide, its mature spread.
+site-map-drag-help = Drag it on the map to move it.
+site-map-background = Background picture
+site-map-background-help = An aerial photo, survey or sketch of the site, to draw over.
+site-map-background-add = Add Picture…
+site-map-background-change = Change Picture…
+site-map-background-remove = Remove Picture
+site-map-background-choose = Choose a Background Picture
+site-map-background-width = Width on the ground (m)
+site-map-metres = { $length } m
+site-map-north = N
+
 ## Calendar and tasks
 
 calendar = Calendar

@@ -9,6 +9,7 @@ pub mod journal_editor;
 pub mod plant_editor;
 pub mod planting_editor;
 pub mod plants;
+pub mod site_map;
 pub mod task_editor;
 
 /// The plant icon. COSMIC's icon theme has no plant icon, so it is bundled.
@@ -25,4 +26,12 @@ pub enum DrawerOutput {
     None,
     ShowDrawer,
     CloseDrawer,
+}
+
+/// The site map icon. COSMIC's icon theme has no map icon, so it is bundled.
+pub fn map_icon() -> cosmic::widget::icon::Handle {
+    cosmic::widget::icon::from_svg_bytes(
+        &include_bytes!("../../resources/icons/map-symbolic.svg")[..],
+    )
+    .symbolic(true)
 }

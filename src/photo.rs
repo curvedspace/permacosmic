@@ -11,6 +11,9 @@ use std::path::Path;
 /// Longest edge, in pixels, of a stored photo.
 const MAX_EDGE: u32 = 1600;
 
+/// Longest edge, in pixels, of a site map background.
+const PLAN_MAX_EDGE: u32 = 4096;
+
 /// Longest edge, in pixels, of a thumbnail.
 const THUMBNAIL_EDGE: u32 = 320;
 
@@ -26,6 +29,21 @@ pub fn load(path: &Path) -> Result<Vec<u8>, String> {
 /// Decodes an image, applies its EXIF orientation, shrinks it so its longest edge is
 /// at most [`MAX_EDGE`] pixels and re-encodes it as JPEG.
 pub fn prepare(bytes: &[u8]) -> Result<Vec<u8>, String> {
+    let image = decode(bytes, MAX_EDGE)?;
+    encode(&image)
+}
+
+/// Reads a site map background, keeping more detail than a photo, and returns it as
+/// JPEG with its width and height in pixels.
+pub fn load_plan(path: &Path) -> Result<(Vec<u8>, u32, u32), String> {
+    let bytes = std::fs::read(path).map_err(|why| why.to_string())?;
+    let image = decode(&bytes, PLAN_MAX_EDGE)?;
+    Ok((encode(&image)?, image.width(), image.height()))
+}
+
+/// Decodes an image, applies its EXIF orientation and shrinks it so its longest edge
+/// is at most `max_edge` pixels.
+fn decode(bytes: &[u8], max_edge: u32) -> Result<DynamicImage, String> {
     let mut decoder = ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()
         .map_err(|why| why.to_string())?
@@ -35,10 +53,10 @@ pub fn prepare(bytes: &[u8]) -> Result<Vec<u8>, String> {
     let mut image = DynamicImage::from_decoder(decoder).map_err(|why| why.to_string())?;
     image.apply_orientation(orientation);
 
-    if image.width() > MAX_EDGE || image.height() > MAX_EDGE {
-        image = image.resize(MAX_EDGE, MAX_EDGE, FilterType::Lanczos3);
+    if image.width() > max_edge || image.height() > max_edge {
+        image = image.resize(max_edge, max_edge, FilterType::Lanczos3);
     }
-    encode(&image)
+    Ok(image)
 }
 
 /// Makes a small JPEG preview of a photo prepared with [`prepare`].

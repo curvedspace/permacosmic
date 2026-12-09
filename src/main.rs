@@ -10,6 +10,7 @@ mod journal;
 mod pages;
 mod photo;
 mod plant;
+mod site_map;
 mod tasks;
 
 fn main() -> cosmic::iced::Result {

@@ -9,6 +9,7 @@ use crate::pages::guilds::{self, GuildsPage};
 use crate::pages::homestead::{self, HomesteadPage};
 use crate::pages::journal::{self, JournalPage};
 use crate::pages::plants::{self, PlantsPage};
+use crate::pages::site_map::{self, SiteMapPage};
 use cosmic::cosmic_config::{self, CosmicConfigEntry};
 use cosmic::iced::alignment::Horizontal;
 use cosmic::iced::{Length, Subscription};
@@ -44,6 +45,8 @@ pub struct AppModel {
     calendar: CalendarPage,
     /// The journal page.
     journal: JournalPage,
+    /// The site map page.
+    site_map: SiteMapPage,
 }
 
 /// Messages emitted by the application and its widgets.
@@ -54,6 +57,7 @@ pub enum Message {
     Homestead(homestead::Message),
     Calendar(calendar::Message),
     Journal(journal::Message),
+    SiteMap(site_map::Message),
     LaunchUrl(String),
     Plants(plants::Message),
     /// Switch to the plants page, then handle the message there.
@@ -119,6 +123,11 @@ impl cosmic::Application for AppModel {
             .data::<Page>(Page::Journal)
             .icon(icon::from_name("accessories-text-editor-symbolic"));
 
+        nav.insert()
+            .text(fl!("site-map"))
+            .data::<Page>(Page::SiteMap)
+            .icon(crate::pages::map_icon().icon());
+
         // Create the about widget
         let about = About::default()
             .name(fl!("app-title"))
@@ -156,6 +165,7 @@ impl cosmic::Application for AppModel {
             homestead: HomesteadPage::default(),
             calendar: CalendarPage::default(),
             journal: JournalPage::default(),
+            site_map: SiteMapPage::default(),
         };
 
         // Open the database in the background, then set the window title.
@@ -270,8 +280,8 @@ impl cosmic::Application for AppModel {
             Some(Page::Plants) | None => self.plants.dialog().map(|d| d.map(Message::Plants)),
             Some(Page::Guilds) => self.guilds.dialog().map(|d| d.map(Message::Guilds)),
             Some(Page::Homestead) => self.homestead.dialog().map(|d| d.map(Message::Homestead)),
-            Some(Page::Calendar) => None,
             Some(Page::Journal) => self.journal.dialog().map(|d| d.map(Message::Journal)),
+            Some(Page::Calendar | Page::SiteMap) => None,
         }
     }
 
@@ -283,6 +293,7 @@ impl cosmic::Application for AppModel {
             Some(Page::Homestead) => self.homestead.view().map(Message::Homestead),
             Some(Page::Calendar) => self.calendar.view().map(Message::Calendar),
             Some(Page::Journal) => self.journal.view().map(Message::Journal),
+            Some(Page::SiteMap) => self.site_map.view().map(Message::SiteMap),
         };
 
         widget::container(content)
@@ -309,6 +320,10 @@ impl cosmic::Application for AppModel {
     }
 
     /// Handles messages emitted by the application and its widgets.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "a flat match dispatching messages to the pages"
+    )]
     fn update(&mut self, message: Self::Message) -> Task<cosmic::Action<Self::Message>> {
         match message {
             Message::Homestead(homestead::Message::ShowJournalEntry(id))
@@ -330,7 +345,8 @@ impl cosmic::Application for AppModel {
                         .set_database(db.clone())
                         .map(homestead_action),
                     self.calendar.set_database(db.clone()).map(calendar_action),
-                    self.journal.set_database(db).map(journal_action),
+                    self.journal.set_database(db.clone()).map(journal_action),
+                    self.site_map.set_database(db).map(site_map_action),
                 ]);
             }
 
@@ -340,13 +356,18 @@ impl cosmic::Application for AppModel {
                 self.guilds.set_database_error(why.clone());
                 self.homestead.set_database_error(why.clone());
                 self.calendar.set_database_error(why.clone());
-                self.journal.set_database_error(why);
+                self.journal.set_database_error(why.clone());
+                self.site_map.set_database_error(why);
             }
 
             Message::Calendar(message) => {
                 let (task, output) = self.calendar.update(message);
                 self.update_drawer(output, ContextPage::Task);
                 return task.map(calendar_action);
+            }
+
+            Message::SiteMap(message) => {
+                return self.site_map.update(message).map(site_map_action);
             }
 
             Message::Journal(message) => {
@@ -446,6 +467,7 @@ impl cosmic::Application for AppModel {
             Some(Page::Homestead) => self.homestead.reload().map(homestead_action),
             Some(Page::Calendar) => self.calendar.reload().map(calendar_action),
             Some(Page::Journal) => self.journal.reload().map(journal_action),
+            Some(Page::SiteMap) => self.site_map.reload().map(site_map_action),
             Some(Page::Plants) | None => Task::none(),
         };
 
@@ -466,6 +488,11 @@ fn guilds_action(message: guilds::Message) -> cosmic::Action<Message> {
 /// Wraps a homestead page message for the COSMIC runtime.
 fn homestead_action(message: homestead::Message) -> cosmic::Action<Message> {
     cosmic::Action::App(Message::Homestead(message))
+}
+
+/// Wraps a site map page message for the COSMIC runtime.
+fn site_map_action(message: site_map::Message) -> cosmic::Action<Message> {
+    cosmic::Action::App(Message::SiteMap(message))
 }
 
 /// Wraps a journal page message for the COSMIC runtime.
@@ -541,6 +568,7 @@ pub enum Page {
     Homestead,
     Calendar,
     Journal,
+    SiteMap,
 }
 
 /// The context page to display in the context drawer.

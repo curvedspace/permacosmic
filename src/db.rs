@@ -11,6 +11,7 @@ use crate::guild::{Guild, GuildMember};
 use crate::homestead::{Area, AreaKind, Homestead, Planting, PlantingStatus};
 use crate::journal::{EntryKind, JournalEntry, NewPhoto, PhotoId, YieldUnit};
 use crate::plant::{EdiblePart, Function, Layer, Lifecycle, Plant, Sun, Water};
+use crate::site_map::{self, Background, SiteMap};
 use crate::tasks::{GardenTask, Recurrence, TaskCategory};
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use serde::Deserialize;
@@ -172,6 +173,27 @@ const MIGRATIONS: &[&str] = &[
     );
 
     CREATE INDEX journal_photos_entry ON journal_photos (entry_id, position);
+    ",
+    // 7: site map
+    "
+    CREATE TABLE area_outlines (
+        area_id INTEGER PRIMARY KEY REFERENCES areas(id) ON DELETE CASCADE,
+        points  TEXT NOT NULL
+    );
+
+    CREATE TABLE planting_positions (
+        planting_id INTEGER PRIMARY KEY REFERENCES plantings(id) ON DELETE CASCADE,
+        x           REAL NOT NULL,
+        y           REAL NOT NULL
+    );
+
+    CREATE TABLE site_map_background (
+        id        INTEGER PRIMARY KEY CHECK (id = 1),
+        image     BLOB NOT NULL,
+        width_px  INTEGER NOT NULL,
+        height_px INTEGER NOT NULL,
+        width_m   REAL NOT NULL
+    );
     ",
 ];
 
@@ -981,6 +1003,122 @@ impl Database {
         Ok(())
     }
 
+    /// Area outlines, planting positions and the background's size.
+    pub fn site_map(&self) -> Result<SiteMap> {
+        let conn = self.conn();
+        let mut map = SiteMap::default();
+
+        let mut stmt = conn.prepare("SELECT area_id, points FROM area_outlines")?;
+        for row in stmt.query_map([], |row| Ok((row.get(0)?, row.get::<_, String>(1)?)))? {
+            let (area_id, points) = row?;
+            let points = site_map::decode_points(&points);
+            if points.len() >= 3 {
+                map.outlines.insert(area_id, points);
+            }
+        }
+
+        let mut stmt = conn.prepare("SELECT planting_id, x, y FROM planting_positions")?;
+        for row in stmt.query_map([], |row| {
+            Ok((row.get(0)?, site_map::Point::new(row.get(1)?, row.get(2)?)))
+        })? {
+            let (planting_id, point) = row?;
+            map.positions.insert(planting_id, point);
+        }
+
+        map.background = conn
+            .query_row(
+                "SELECT width_m, width_px, height_px FROM site_map_background WHERE id = 1",
+                [],
+                |row| {
+                    Ok(Background {
+                        width_m: row.get(0)?,
+                        width_px: row.get(1)?,
+                        height_px: row.get(2)?,
+                    })
+                },
+            )
+            .optional()?;
+        Ok(map)
+    }
+
+    /// Sets or, with `None`, removes an area's outline.
+    pub fn set_area_outline(&self, area_id: i64, points: Option<&[site_map::Point]>) -> Result<()> {
+        let conn = self.conn();
+        match points {
+            Some(points) => conn.execute(
+                "INSERT INTO area_outlines (area_id, points) VALUES (?1, ?2)
+                 ON CONFLICT (area_id) DO UPDATE SET points = excluded.points",
+                params![area_id, site_map::encode_points(points)],
+            )?,
+            None => conn.execute("DELETE FROM area_outlines WHERE area_id = ?1", [area_id])?,
+        };
+        Ok(())
+    }
+
+    /// Places or, with `None`, removes a planting on the map.
+    pub fn set_planting_position(
+        &self,
+        planting_id: i64,
+        point: Option<site_map::Point>,
+    ) -> Result<()> {
+        let conn = self.conn();
+        match point {
+            Some(point) => conn.execute(
+                "INSERT INTO planting_positions (planting_id, x, y) VALUES (?1, ?2, ?3)
+                 ON CONFLICT (planting_id) DO UPDATE SET x = excluded.x, y = excluded.y",
+                params![planting_id, point.x, point.y],
+            )?,
+            None => conn.execute(
+                "DELETE FROM planting_positions WHERE planting_id = ?1",
+                [planting_id],
+            )?,
+        };
+        Ok(())
+    }
+
+    /// The site map's background picture, as JPEG.
+    pub fn site_map_image(&self) -> Result<Option<Vec<u8>>> {
+        Ok(self
+            .conn()
+            .query_row(
+                "SELECT image FROM site_map_background WHERE id = 1",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?)
+    }
+
+    /// Sets the background picture, `width_m` metres wide, or removes it with `None`.
+    pub fn set_site_map_image(&self, image: Option<(&[u8], Background)>) -> Result<()> {
+        let conn = self.conn();
+        match image {
+            Some((data, background)) => conn.execute(
+                "INSERT INTO site_map_background (id, image, width_px, height_px, width_m)
+                 VALUES (1, ?1, ?2, ?3, ?4)
+                 ON CONFLICT (id) DO UPDATE SET image = excluded.image,
+                    width_px = excluded.width_px, height_px = excluded.height_px,
+                    width_m = excluded.width_m",
+                params![
+                    data,
+                    background.width_px,
+                    background.height_px,
+                    background.width_m
+                ],
+            )?,
+            None => conn.execute("DELETE FROM site_map_background", [])?,
+        };
+        Ok(())
+    }
+
+    /// Changes how wide the background picture is on the ground.
+    pub fn set_site_map_width(&self, width_m: f32) -> Result<()> {
+        self.conn().execute(
+            "UPDATE site_map_background SET width_m = ?1 WHERE id = 1",
+            [width_m],
+        )?;
+        Ok(())
+    }
+
     /// Every guild with its members, ordered by name.
     pub fn guilds(&self) -> Result<Vec<Guild>> {
         let conn = self.conn();
@@ -1681,5 +1819,49 @@ mod tests {
         db.delete_journal_entry(entry.id).unwrap();
         assert!(db.journal().unwrap().is_empty());
         assert_eq!(db.journal_photo(photos[2]).unwrap(), None);
+    }
+
+    #[test]
+    fn site_map_round_trips() {
+        use crate::homestead::{Area, Planting};
+        use crate::site_map::{Background, Point};
+
+        let db = Database::open_in_memory().unwrap();
+        let area_id = db.insert_area(&Area::new("Bed".into())).unwrap();
+        let plant_id = db.plants().unwrap()[0].id;
+        let planting_id = db
+            .insert_plantings(&[Planting::new(area_id, plant_id)])
+            .unwrap()[0];
+
+        let outline = vec![
+            Point::new(0.0, 0.0),
+            Point::new(4.0, 0.0),
+            Point::new(4.0, 1.5),
+        ];
+        db.set_area_outline(area_id, Some(&outline)).unwrap();
+        db.set_planting_position(planting_id, Some(Point::new(1.0, 0.5)))
+            .unwrap();
+        db.set_planting_position(planting_id, Some(Point::new(2.0, 0.5)))
+            .unwrap();
+        let background = Background {
+            width_m: 30.0,
+            width_px: 300,
+            height_px: 200,
+        };
+        db.set_site_map_image(Some((&[1, 2, 3], background)))
+            .unwrap();
+        db.set_site_map_width(40.0).unwrap();
+
+        let map = db.site_map().unwrap();
+        assert_eq!(map.outlines.get(&area_id), Some(&outline));
+        assert_eq!(map.positions.get(&planting_id), Some(&Point::new(2.0, 0.5)));
+        assert_eq!(map.background.map(|b| b.width_m), Some(40.0));
+        assert_eq!(db.site_map_image().unwrap(), Some(vec![1, 2, 3]));
+
+        // Removing a planting or area takes it off the map.
+        db.delete_planting(planting_id).unwrap();
+        db.delete_area(area_id).unwrap();
+        db.set_site_map_image(None).unwrap();
+        assert_eq!(db.site_map().unwrap(), crate::site_map::SiteMap::default());
     }
 }
