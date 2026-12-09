@@ -39,6 +39,8 @@ pub enum Output {
     None,
     ShowDrawer,
     CloseDrawer,
+    /// Plants were added, changed or removed.
+    PlantsChanged,
 }
 
 enum Status {
@@ -215,7 +217,7 @@ impl PlantsPage {
             Message::Saved(Ok(id)) => {
                 self.selected = Some(id);
                 self.drawer = Drawer::Detail;
-                self.reload()
+                return (self.reload(), Output::PlantsChanged);
             }
             Message::Saved(Err(why)) => {
                 if let Drawer::Editor(editor) = &mut self.drawer {
@@ -247,7 +249,7 @@ impl PlantsPage {
                 if let Err(why) = result {
                     self.error = Some(fl!("plants-delete-error", error = why));
                 }
-                self.reload()
+                return (self.reload(), Output::PlantsChanged);
             }
             Message::RestoreHidden => match &self.db {
                 Some(db) => run(db, Database::restore_hidden_plants, Message::Restored),
@@ -257,7 +259,7 @@ impl PlantsPage {
                 if let Err(why) = result {
                     self.error = Some(fl!("plants-restore-error", error = why));
                 }
-                self.reload()
+                return (self.reload(), Output::PlantsChanged);
             }
         };
         (task, Output::None)

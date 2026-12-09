@@ -7,6 +7,8 @@
 //! migrations tracked by SQLite's `user_version`, and the built-in plant list from
 //! `resources/plants.toml` is merged in whenever its version increases.
 
+use crate::guild::{Guild, GuildMember};
+use crate::homestead::{Area, AreaKind, Homestead, Planting, PlantingStatus};
 use crate::plant::{EdiblePart, Function, Layer, Lifecycle, Plant, Sun, Water};
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use serde::Deserialize;
@@ -68,7 +70,98 @@ const MIGRATIONS: &[&str] = &[
         data     BLOB NOT NULL
     );
     ",
+    // 3: guilds
+    "
+    CREATE TABLE guilds (
+        id         INTEGER PRIMARY KEY,
+        name       TEXT NOT NULL,
+        notes      TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE guild_members (
+        guild_id INTEGER NOT NULL REFERENCES guilds(id) ON DELETE CASCADE,
+        plant_id INTEGER NOT NULL REFERENCES plants(id) ON DELETE CASCADE,
+        quantity INTEGER NOT NULL DEFAULT 1,
+        central  INTEGER NOT NULL DEFAULT 0,
+        position INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (guild_id, plant_id)
+    );
+
+    CREATE UNIQUE INDEX guild_members_one_central ON guild_members (guild_id) WHERE central = 1;
+    ",
+    // 4: homestead areas and plantings
+    "
+    CREATE TABLE areas (
+        id                INTEGER PRIMARY KEY,
+        name              TEXT NOT NULL,
+        kind              TEXT NOT NULL DEFAULT 'bed',
+        permaculture_zone INTEGER,
+        size_m2           REAL,
+        sun               TEXT,
+        notes             TEXT NOT NULL DEFAULT '',
+        created_at        TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at        TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE plantings (
+        id         INTEGER PRIMARY KEY,
+        area_id    INTEGER NOT NULL REFERENCES areas(id) ON DELETE CASCADE,
+        plant_id   INTEGER NOT NULL REFERENCES plants(id) ON DELETE RESTRICT,
+        guild_id   INTEGER REFERENCES guilds(id) ON DELETE SET NULL,
+        variety    TEXT NOT NULL DEFAULT '',
+        quantity   INTEGER NOT NULL DEFAULT 1,
+        status     TEXT NOT NULL DEFAULT 'planned',
+        planted_on TEXT,
+        notes      TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE INDEX plantings_area ON plantings (area_id);
+    CREATE INDEX plantings_plant ON plantings (plant_id);
+    ",
 ];
+
+/// `meta` key holding the site's USDA hardiness zone.
+const HARDINESS_ZONE_KEY: &str = "hardiness_zone";
+
+/// An example guild: name, notes and members as (built-in plant key, quantity). The
+/// first member is the central plant.
+type ExampleGuild = (&'static str, &'static str, &'static [(&'static str, u32)]);
+
+/// Example guilds added to a new database.
+const EXAMPLE_GUILDS: &[ExampleGuild] = &[
+    (
+        "Apple guild",
+        "A classic fruit tree guild. Comfrey is cut for mulch under the canopy, chives and \
+         nasturtium edge the root zone, yarrow and clover feed pollinators and beneficial \
+         insects, and the pea shrub fixes nitrogen.",
+        &[
+            ("malus-domestica", 1),
+            ("caragana-arborescens", 1),
+            ("symphytum-x-uplandicum", 4),
+            ("allium-schoenoprasum", 6),
+            ("achillea-millefolium", 3),
+            ("tropaeolum-majus", 3),
+            ("trifolium-repens", 1),
+        ],
+    ),
+    (
+        "Three Sisters",
+        "The traditional Indigenous North American polyculture. Maize gives the beans a pole \
+         to climb, beans fix nitrogen, and squash shades out weeds and holds soil moisture.",
+        &[
+            ("zea-mays", 9),
+            ("phaseolus-vulgaris", 9),
+            ("cucurbita-maxima", 2),
+        ],
+    ),
+];
+
+/// `meta` key recording that the example guilds have been added.
+const EXAMPLE_GUILDS_KEY: &str = "example_guilds_added";
 
 /// The built-in plant list, embedded at compile time.
 const BUILTIN_PLANTS: &str = include_str!("../resources/plants.toml");
@@ -159,6 +252,7 @@ impl Database {
         conn.pragma_update(None, "journal_mode", "WAL")?;
         migrate(&mut conn)?;
         merge_builtin_plants(&mut conn)?;
+        add_example_guilds(&mut conn)?;
         Ok(Self {
             conn: Arc::new(Mutex::new(conn)),
         })
@@ -173,6 +267,15 @@ impl Database {
 
     /// Every visible plant, ordered by common name.
     pub fn plants(&self) -> Result<Vec<Plant>> {
+        self.query_plants(false)
+    }
+
+    /// Every plant including hidden built-in ones, ordered by common name.
+    pub fn all_plants(&self) -> Result<Vec<Plant>> {
+        self.query_plants(true)
+    }
+
+    fn query_plants(&self, include_hidden: bool) -> Result<Vec<Plant>> {
         let conn = self.conn();
 
         let mut functions: HashMap<i64, Vec<Function>> = HashMap::new();
@@ -197,13 +300,14 @@ impl Database {
             "SELECT id, common_name, scientific_name, family, layer, lifecycle,
                     zone_min, zone_max, height_m, spread_m,
                     sun_full, sun_partial, sun_shade, water, notes, builtin_key,
-                    EXISTS (SELECT 1 FROM plant_images WHERE plant_id = plants.id)
+                    EXISTS (SELECT 1 FROM plant_images WHERE plant_id = plants.id),
+                    hidden
              FROM plants
-             WHERE hidden = 0
+             WHERE hidden = 0 OR ?1
              ORDER BY common_name COLLATE NOCASE",
         )?;
         let plants = stmt
-            .query_map([], |row| {
+            .query_map([include_hidden], |row| {
                 let id: i64 = row.get(0)?;
                 let sun = [(10, Sun::Full), (11, Sun::Partial), (12, Sun::Shade)]
                     .into_iter()
@@ -242,6 +346,7 @@ impl Database {
                     notes: row.get(14)?,
                     builtin: row.get::<_, Option<String>>(15)?.is_some(),
                     has_image: row.get(16)?,
+                    hidden: row.get(17)?,
                 })
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -329,19 +434,21 @@ impl Database {
         Ok(())
     }
 
-    /// Removes a plant. Built-in plants are hidden instead of deleted, so that merging a
-    /// newer built-in plant list doesn't bring them back.
+    /// Removes a plant. Built-in plants, and plants recorded in the homestead, are
+    /// hidden instead of deleted: built-in ones so that merging a newer built-in plant
+    /// list doesn't bring them back, and recorded ones to keep the homestead's history.
     pub fn delete_plant(&self, id: i64) -> Result<()> {
-        let conn = self.conn();
-        conn.execute(
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        tx.execute(
             "UPDATE plants SET hidden = 1, updated_at = CURRENT_TIMESTAMP
-             WHERE id = ?1 AND builtin_key IS NOT NULL",
+             WHERE id = ?1
+               AND (builtin_key IS NOT NULL
+                    OR EXISTS (SELECT 1 FROM plantings WHERE plant_id = ?1))",
             [id],
         )?;
-        conn.execute(
-            "DELETE FROM plants WHERE id = ?1 AND builtin_key IS NULL",
-            [id],
-        )?;
+        tx.execute("DELETE FROM plants WHERE id = ?1 AND hidden = 0", [id])?;
+        tx.commit()?;
         Ok(())
     }
 
@@ -364,6 +471,244 @@ impl Database {
             .optional()?)
     }
 
+    /// The homestead's settings, areas and plantings.
+    pub fn homestead(&self) -> Result<Homestead> {
+        let conn = self.conn();
+
+        let hardiness_zone = conn
+            .query_row(
+                "SELECT value FROM meta WHERE key = ?1",
+                [HARDINESS_ZONE_KEY],
+                |row| row.get::<_, String>(0),
+            )
+            .optional()?
+            .and_then(|value| value.parse().ok());
+
+        let mut stmt = conn.prepare(
+            "SELECT id, name, kind, permaculture_zone, size_m2, sun, notes FROM areas
+             ORDER BY permaculture_zone IS NULL, permaculture_zone, name COLLATE NOCASE",
+        )?;
+        let areas = stmt
+            .query_map([], |row| {
+                Ok(Area {
+                    id: row.get(0)?,
+                    name: row.get(1)?,
+                    kind: AreaKind::from_db(&row.get::<_, String>(2)?).unwrap_or(AreaKind::Other),
+                    permaculture_zone: row.get(3)?,
+                    size_m2: row.get(4)?,
+                    sun: row
+                        .get::<_, Option<String>>(5)?
+                        .as_deref()
+                        .and_then(Sun::from_db),
+                    notes: row.get(6)?,
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+
+        let mut stmt = conn.prepare(
+            "SELECT id, area_id, plant_id, guild_id, variety, quantity, status, planted_on, notes
+             FROM plantings
+             ORDER BY planted_on IS NULL, planted_on, id",
+        )?;
+        let plantings = stmt
+            .query_map([], |row| {
+                Ok(Planting {
+                    id: row.get(0)?,
+                    area_id: row.get(1)?,
+                    plant_id: row.get(2)?,
+                    guild_id: row.get(3)?,
+                    variety: row.get(4)?,
+                    quantity: row.get(5)?,
+                    status: PlantingStatus::from_db(&row.get::<_, String>(6)?)
+                        .unwrap_or(PlantingStatus::Growing),
+                    planted_on: row
+                        .get::<_, Option<String>>(7)?
+                        .and_then(|date| date.parse().ok()),
+                    notes: row.get(8)?,
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+
+        Ok(Homestead {
+            hardiness_zone,
+            areas,
+            plantings,
+        })
+    }
+
+    /// Sets or clears the site's USDA hardiness zone.
+    pub fn set_hardiness_zone(&self, zone: Option<u8>) -> Result<()> {
+        let conn = self.conn();
+        match zone {
+            Some(zone) => conn.execute(
+                "INSERT INTO meta (key, value) VALUES (?1, ?2)
+                 ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+                params![HARDINESS_ZONE_KEY, zone.to_string()],
+            )?,
+            None => conn.execute("DELETE FROM meta WHERE key = ?1", [HARDINESS_ZONE_KEY])?,
+        };
+        Ok(())
+    }
+
+    /// Adds an area and returns its id.
+    pub fn insert_area(&self, area: &Area) -> Result<i64> {
+        let conn = self.conn();
+        conn.execute(
+            "INSERT INTO areas (name, kind, permaculture_zone, size_m2, sun, notes)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![
+                area.name,
+                area.kind.as_str(),
+                area.permaculture_zone,
+                area.size_m2,
+                area.sun.map(Sun::as_str),
+                area.notes,
+            ],
+        )?;
+        Ok(conn.last_insert_rowid())
+    }
+
+    pub fn update_area(&self, area: &Area) -> Result<()> {
+        let updated = self.conn().execute(
+            "UPDATE areas SET name = ?2, kind = ?3, permaculture_zone = ?4, size_m2 = ?5,
+                sun = ?6, notes = ?7, updated_at = CURRENT_TIMESTAMP
+             WHERE id = ?1",
+            params![
+                area.id,
+                area.name,
+                area.kind.as_str(),
+                area.permaculture_zone,
+                area.size_m2,
+                area.sun.map(Sun::as_str),
+                area.notes,
+            ],
+        )?;
+        if updated == 0 {
+            return Err(Error::Sqlite(rusqlite::Error::QueryReturnedNoRows));
+        }
+        Ok(())
+    }
+
+    /// Deletes an area and everything planted in it.
+    pub fn delete_area(&self, id: i64) -> Result<()> {
+        self.conn()
+            .execute("DELETE FROM areas WHERE id = ?1", [id])?;
+        Ok(())
+    }
+
+    /// Adds plantings in one transaction and returns their ids.
+    pub fn insert_plantings(&self, plantings: &[Planting]) -> Result<Vec<i64>> {
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        let mut ids = Vec::with_capacity(plantings.len());
+        for planting in plantings {
+            tx.execute(
+                "INSERT INTO plantings
+                    (area_id, plant_id, guild_id, variety, quantity, status, planted_on, notes)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                params![
+                    planting.area_id,
+                    planting.plant_id,
+                    planting.guild_id,
+                    planting.variety,
+                    planting.quantity,
+                    planting.status.as_str(),
+                    planting.planted_on.map(|date| date.to_string()),
+                    planting.notes,
+                ],
+            )?;
+            ids.push(tx.last_insert_rowid());
+        }
+        tx.commit()?;
+        Ok(ids)
+    }
+
+    pub fn update_planting(&self, planting: &Planting) -> Result<()> {
+        let updated = self.conn().execute(
+            "UPDATE plantings SET area_id = ?2, plant_id = ?3, guild_id = ?4, variety = ?5,
+                quantity = ?6, status = ?7, planted_on = ?8, notes = ?9,
+                updated_at = CURRENT_TIMESTAMP
+             WHERE id = ?1",
+            params![
+                planting.id,
+                planting.area_id,
+                planting.plant_id,
+                planting.guild_id,
+                planting.variety,
+                planting.quantity,
+                planting.status.as_str(),
+                planting.planted_on.map(|date| date.to_string()),
+                planting.notes,
+            ],
+        )?;
+        if updated == 0 {
+            return Err(Error::Sqlite(rusqlite::Error::QueryReturnedNoRows));
+        }
+        Ok(())
+    }
+
+    pub fn delete_planting(&self, id: i64) -> Result<()> {
+        self.conn()
+            .execute("DELETE FROM plantings WHERE id = ?1", [id])?;
+        Ok(())
+    }
+
+    /// Every guild with its members, ordered by name.
+    pub fn guilds(&self) -> Result<Vec<Guild>> {
+        let conn = self.conn();
+
+        let mut members: HashMap<i64, Vec<GuildMember>> = HashMap::new();
+        let mut stmt = conn.prepare(
+            "SELECT guild_id, plant_id, quantity, central FROM guild_members
+             ORDER BY guild_id, position",
+        )?;
+        let mut rows = stmt.query([])?;
+        while let Some(row) = rows.next()? {
+            members.entry(row.get(0)?).or_default().push(GuildMember {
+                plant_id: row.get(1)?,
+                quantity: row.get(2)?,
+                central: row.get(3)?,
+            });
+        }
+
+        let mut stmt =
+            conn.prepare("SELECT id, name, notes FROM guilds ORDER BY name COLLATE NOCASE")?;
+        let guilds = stmt
+            .query_map([], |row| {
+                let id = row.get(0)?;
+                Ok(Guild {
+                    id,
+                    name: row.get(1)?,
+                    notes: row.get(2)?,
+                    members: members.remove(&id).unwrap_or_default(),
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(guilds)
+    }
+
+    /// Creates an empty guild and returns its id.
+    pub fn insert_guild(&self, name: &str) -> Result<i64> {
+        let conn = self.conn();
+        conn.execute("INSERT INTO guilds (name) VALUES (?1)", [name])?;
+        Ok(conn.last_insert_rowid())
+    }
+
+    /// Saves a guild's name, notes and members, replacing what was stored.
+    pub fn save_guild(&self, guild: &Guild) -> Result<()> {
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        write_guild(&tx, guild)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn delete_guild(&self, id: i64) -> Result<()> {
+        self.conn()
+            .execute("DELETE FROM guilds WHERE id = ?1", [id])?;
+        Ok(())
+    }
+
     /// Replaces the plant's image with a JPEG, or removes it when `jpeg` is `None`.
     pub fn set_plant_image(&self, id: i64, jpeg: Option<&[u8]>) -> Result<()> {
         let conn = self.conn();
@@ -377,6 +722,80 @@ impl Database {
         };
         Ok(())
     }
+}
+
+fn write_guild(tx: &Transaction<'_>, guild: &Guild) -> Result<()> {
+    let updated = tx.execute(
+        "UPDATE guilds SET name = ?2, notes = ?3, updated_at = CURRENT_TIMESTAMP WHERE id = ?1",
+        params![guild.id, guild.name, guild.notes],
+    )?;
+    if updated == 0 {
+        return Err(Error::Sqlite(rusqlite::Error::QueryReturnedNoRows));
+    }
+    tx.execute("DELETE FROM guild_members WHERE guild_id = ?1", [guild.id])?;
+    for (position, member) in guild.members.iter().enumerate() {
+        tx.execute(
+            "INSERT INTO guild_members (guild_id, plant_id, quantity, central, position)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                guild.id,
+                member.plant_id,
+                member.quantity,
+                member.central,
+                i64::try_from(position).unwrap_or(i64::MAX)
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+/// Adds the example guilds once, the first time the database has guild support.
+fn add_example_guilds(conn: &mut Connection) -> Result<()> {
+    let added: bool = conn
+        .query_row(
+            "SELECT 1 FROM meta WHERE key = ?1",
+            [EXAMPLE_GUILDS_KEY],
+            |_| Ok(()),
+        )
+        .optional()?
+        .is_some();
+    if added {
+        return Ok(());
+    }
+
+    let tx = conn.transaction()?;
+    for (name, notes, members) in EXAMPLE_GUILDS {
+        tx.execute(
+            "INSERT INTO guilds (name, notes) VALUES (?1, ?2)",
+            params![name, notes],
+        )?;
+        let mut guild = Guild {
+            id: tx.last_insert_rowid(),
+            name: (*name).to_string(),
+            notes: (*notes).to_string(),
+            members: Vec::new(),
+        };
+        for &(key, quantity) in *members {
+            let plant_id: Option<i64> = tx
+                .query_row(
+                    "SELECT id FROM plants WHERE builtin_key = ?1",
+                    [key],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            if let Some(plant_id) = plant_id {
+                guild.add(plant_id);
+                guild.set_quantity(plant_id, quantity);
+            }
+        }
+        write_guild(&tx, &guild)?;
+    }
+    tx.execute(
+        "INSERT INTO meta (key, value) VALUES (?1, '1')",
+        [EXAMPLE_GUILDS_KEY],
+    )?;
+    tx.commit()?;
+    Ok(())
 }
 
 /// Stores a plant's functions and edible parts.
@@ -661,5 +1080,137 @@ mod tests {
         db.set_plant_image(id, None).unwrap();
         assert!(!find(&db, id).unwrap().has_image);
         assert_eq!(db.plant_image(id).unwrap(), None);
+    }
+
+    #[test]
+    fn example_guilds_are_added_once() {
+        let db = Database::open_in_memory().unwrap();
+        let guilds = db.guilds().unwrap();
+        assert_eq!(guilds.len(), EXAMPLE_GUILDS.len());
+
+        let apple = guilds.iter().find(|g| g.name == "Apple guild").unwrap();
+        assert_eq!(
+            apple.members.len(),
+            7,
+            "every example plant key should exist"
+        );
+        let plants = db.plants().unwrap();
+        let central = plants
+            .iter()
+            .find(|p| Some(p.id) == apple.central())
+            .unwrap();
+        assert_eq!(central.scientific_name, "Malus domestica");
+
+        db.delete_guild(apple.id).unwrap();
+        add_example_guilds(&mut db.conn()).unwrap();
+        assert_eq!(db.guilds().unwrap().len(), EXAMPLE_GUILDS.len() - 1);
+    }
+
+    #[test]
+    fn guilds_save_members_in_order() {
+        let db = Database::open_in_memory().unwrap();
+        let plants = db.plants().unwrap();
+        let id = db.insert_guild("Mine").unwrap();
+        let mut guild = Guild {
+            id,
+            name: "Renamed".into(),
+            notes: "Some notes".into(),
+            members: Vec::new(),
+        };
+        for plant in plants.iter().rev().take(3) {
+            guild.add(plant.id);
+        }
+        guild.set_quantity(guild.members[1].plant_id, 5);
+        guild.toggle_central(guild.members[2].plant_id);
+        db.save_guild(&guild).unwrap();
+
+        let saved = db
+            .guilds()
+            .unwrap()
+            .into_iter()
+            .find(|g| g.id == id)
+            .unwrap();
+        assert_eq!(saved, guild);
+    }
+
+    #[test]
+    fn deleting_a_plant_removes_it_from_guilds() {
+        let db = Database::open_in_memory().unwrap();
+        let plant_id = db.insert_plant(&sample_plant()).unwrap();
+        let id = db.insert_guild("Mine").unwrap();
+        let mut guild = Guild {
+            id,
+            name: "Mine".into(),
+            notes: String::new(),
+            members: Vec::new(),
+        };
+        guild.add(plant_id);
+        db.save_guild(&guild).unwrap();
+
+        db.delete_plant(plant_id).unwrap();
+        let saved = db
+            .guilds()
+            .unwrap()
+            .into_iter()
+            .find(|g| g.id == id)
+            .unwrap();
+        assert!(saved.members.is_empty());
+    }
+
+    #[test]
+    fn areas_and_plantings_round_trip() {
+        use crate::homestead::{Area, Planting, PlantingStatus};
+
+        let db = Database::open_in_memory().unwrap();
+        db.set_hardiness_zone(Some(6)).unwrap();
+
+        let mut area = Area::new("Front bed".into());
+        area.id = db.insert_area(&area).unwrap();
+        area.kind = AreaKind::FoodForest;
+        area.permaculture_zone = Some(1);
+        area.size_m2 = Some(12.5);
+        area.sun = Some(Sun::Partial);
+        area.notes = "Slopes south.".into();
+        db.update_area(&area).unwrap();
+
+        let plant_id = db.plants().unwrap()[0].id;
+        let mut planting = Planting::new(area.id, plant_id);
+        planting.id = db.insert_plantings(&[planting.clone()]).unwrap()[0];
+        planting.variety = "Early".into();
+        planting.status = PlantingStatus::Growing;
+        planting.planted_on = Some(jiff::civil::date(2026, 4, 15));
+        db.update_planting(&planting).unwrap();
+
+        let homestead = db.homestead().unwrap();
+        assert_eq!(homestead.hardiness_zone, Some(6));
+        assert_eq!(homestead.areas, vec![area.clone()]);
+        assert_eq!(homestead.plantings, vec![planting]);
+
+        db.delete_area(area.id).unwrap();
+        assert!(db.homestead().unwrap().plantings.is_empty());
+
+        db.set_hardiness_zone(None).unwrap();
+        assert_eq!(db.homestead().unwrap().hardiness_zone, None);
+    }
+
+    #[test]
+    fn plants_with_plantings_are_hidden_not_deleted() {
+        use crate::homestead::{Area, Planting};
+
+        let db = Database::open_in_memory().unwrap();
+        let plant_id = db.insert_plant(&sample_plant()).unwrap();
+        let area_id = db.insert_area(&Area::new("Bed".into())).unwrap();
+        db.insert_plantings(&[Planting::new(area_id, plant_id)])
+            .unwrap();
+
+        db.delete_plant(plant_id).unwrap();
+        assert_eq!(find(&db, plant_id), None, "hidden from the plant list");
+        let hidden = db
+            .all_plants()
+            .unwrap()
+            .into_iter()
+            .find(|p| p.id == plant_id);
+        assert!(hidden.is_some_and(|p| p.hidden), "kept for the homestead");
+        assert_eq!(db.homestead().unwrap().plantings.len(), 1);
     }
 }

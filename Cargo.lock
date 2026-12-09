@@ -3804,6 +3804,7 @@ dependencies = [
  "i18n-embed",
  "i18n-embed-fl",
  "image",
+ "jiff 1.1.1",
  "libcosmic",
  "open",
  "rusqlite",

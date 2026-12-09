@@ -23,7 +23,7 @@ plants-image-load-error = Couldn't load the plant's image: { $error }
 plants-save-error = Couldn't save the plant: { $error }
 plants-delete-error = Couldn't delete the plant: { $error }
 plants-restore-error = Couldn't restore hidden plants: { $error }
-plants-restore-hidden = Restore Hidden Built-in Plants
+plants-restore-hidden = Restore Hidden Plants
 filter-any-layer = Any layer
 filter-any-function = Any function
 
@@ -58,8 +58,8 @@ plant-edit = Edit
 plant-edit-title = Edit Plant
 plant-delete = Delete
 plant-delete-title = Delete { $name }?
-plant-delete-body = This plant and its image will be permanently deleted.
-plant-delete-builtin-body = This built-in plant will be hidden. You can bring it back with Plants › Restore Hidden Built-in Plants.
+plant-delete-body = This plant and its image will be permanently deleted. If it's recorded in your homestead, it will be hidden instead so your records are kept.
+plant-delete-builtin-body = This built-in plant will be hidden. You can bring it back with Plants › Restore Hidden Plants.
 
 editor-image-choose = Choose Image…
 editor-image-change = Change Image…
@@ -75,6 +75,112 @@ editor-error-zones-both = Choose both a minimum and a maximum hardiness zone, or
 editor-error-zones-order = The minimum hardiness zone must not be higher than the maximum.
 editor-error-height = Height must be a number of metres.
 editor-error-spread = Spread must be a number of metres.
+
+## Guilds
+
+guilds = Guilds
+guilds-loading = Loading guilds…
+guilds-load-error = Couldn't load guilds: { $error }
+guilds-save-error = Couldn't save the guild: { $error }
+guilds-empty = No guilds yet. A guild is a group of plants that support each other, usually around a central tree or crop.
+guild-new = New Guild
+guild-new-name = New guild
+guild-untitled = Untitled guild
+guild-name = Guild name
+guild-summary = { $count ->
+    [one] { $count } plant
+   *[other] { $count } plants
+}
+guild-summary-central = { $name } · { $count ->
+    [one] { $count } plant
+   *[other] { $count } plants
+}
+guild-delete = Delete Guild
+guild-delete-title = Delete { $name }?
+guild-delete-body = The guild will be permanently deleted. Its plants stay in the plant database.
+guild-plants = Plants in this guild
+guild-no-plants = No plants yet. Search below to add one; the first plant you add becomes the central plant.
+guild-add-plant = Add a plant
+guild-central = Central plant
+guild-make-central = Make central plant
+guild-remove-plant = Remove from guild
+guild-quantity = Quantity
+guild-member-details = { $layer } · { $zones }
+guild-member-hidden = { $details } · hidden
+guild-notes-placeholder = Spacing, planting order, observations…
+guild-roles = Roles
+guild-role-missing = Not filled yet. Suggestions:
+guild-layers = Layers
+guild-layer-filled = { $layer }: { $plants }
+guild-layers-empty = Empty: { $layers }
+guild-zones-unknown = No hardiness zones known for these plants.
+guild-zones-shared = Every plant grows in zones { $min } to { $max }.
+guild-zones-conflict = No single hardiness zone suits every plant in this guild.
+
+## Homestead
+
+homestead = Homestead
+homestead-loading = Loading your homestead…
+homestead-load-error = Couldn't load your homestead: { $error }
+homestead-save-error = Couldn't save: { $error }
+homestead-empty = No areas yet. Add your beds, orchard, food forest and other growing areas to record what's planted where.
+homestead-site-zone = Your hardiness zone (USDA)
+homestead-no-zone = No zone
+area-new = New Area
+area-new-name = New area
+area-untitled = Untitled area
+area-name = Area name
+area-delete = Delete Area
+area-delete-title = Delete { $name }?
+area-delete-body = The area and all of its plantings will be permanently deleted.
+area-kind = Kind
+area-permaculture-zone = Permaculture zone
+area-size = Size (m²)
+area-sun = Sun
+area-summary = { $kind } · { $count ->
+    [one] { $count } planting
+   *[other] { $count } plantings
+}
+area-error-size = Size must be a number of square metres.
+area-plantings = Plantings
+area-no-plantings = Nothing planted here yet. Search below to add a plant, or plant a whole guild.
+area-add-plant = Add a plant
+area-add-guild = Plant a guild…
+area-show-past = Show finished and dead plantings
+planting-summary = { $status } · ×{ $quantity }
+planting-summary-dated = { $status } · ×{ $quantity } · { $date }
+planting-outside-zone = Not hardy in your zone ({ $min }–{ $max })
+planting-edit-title = Planting
+planting-variety = Variety or cultivar
+planting-quantity = Quantity
+planting-status = Status
+planting-area = Area
+planting-planted-on = Date planted (YYYY-MM-DD)
+planting-today = Today
+planting-from-guild = Planted as part of { $guild }
+planting-delete = Delete Planting
+planting-error-date = Enter the date as YYYY-MM-DD, or leave it empty.
+
+perm-zone-0 = Zone 0 · House
+perm-zone-1 = Zone 1 · Daily visits
+perm-zone-2 = Zone 2 · Frequent care
+perm-zone-3 = Zone 3 · Main crops
+perm-zone-4 = Zone 4 · Semi-wild
+perm-zone-5 = Zone 5 · Wilderness
+
+area-kind-bed = Garden bed
+area-kind-orchard = Orchard
+area-kind-food-forest = Food forest
+area-kind-greenhouse = Greenhouse
+area-kind-containers = Containers
+area-kind-hedgerow = Hedgerow
+area-kind-pasture = Pasture
+area-kind-other = Other
+
+planting-status-planned = Planned
+planting-status-growing = Growing
+planting-status-finished = Finished
+planting-status-died = Died
 
 ## Layers
 

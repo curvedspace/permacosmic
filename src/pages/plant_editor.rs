@@ -243,6 +243,7 @@ impl PlantEditor {
             notes: self.notes.text().trim().to_string(),
             builtin: self.builtin,
             has_image: false,
+            hidden: false,
         })
     }
 

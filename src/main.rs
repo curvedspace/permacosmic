@@ -3,6 +3,8 @@
 mod app;
 mod config;
 mod db;
+mod guild;
+mod homestead;
 mod i18n;
 mod pages;
 mod photo;

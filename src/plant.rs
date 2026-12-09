@@ -2,15 +2,12 @@
 
 //! Plant data model shared by the database layer and the UI.
 
-use crate::fl;
-use serde::Deserialize;
-
 /// Defines a fieldless enum that is stored in the database as a `snake_case` string and
 /// deserialised from the built-in plant list with the same names.
 macro_rules! vocabulary {
     ($(#[$meta:meta])* $name:ident { $($variant:ident => $key:literal, $label:literal;)+ }) => {
         $(#[$meta])*
-        #[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd)]
+        #[derive(Clone, Copy, Debug, serde::Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd)]
         #[serde(rename_all = "snake_case")]
         pub enum $name {
             $($variant,)+
@@ -42,12 +39,14 @@ macro_rules! vocabulary {
             #[must_use]
             pub fn label(self) -> String {
                 match self {
-                    $(Self::$variant => fl!($label),)+
+                    $(Self::$variant => crate::fl!($label),)+
                 }
             }
         }
     };
 }
+
+pub(crate) use vocabulary;
 
 vocabulary! {
     /// The vertical layer a plant occupies in a food forest.
@@ -147,6 +146,8 @@ pub struct Plant {
     pub builtin: bool,
     /// Whether an image is stored for this plant.
     pub has_image: bool,
+    /// Whether this built-in plant has been hidden by the user.
+    pub hidden: bool,
 }
 
 impl Plant {
@@ -170,6 +171,7 @@ impl Plant {
             notes: String::new(),
             builtin: false,
             has_image: false,
+            hidden: false,
         }
     }
 

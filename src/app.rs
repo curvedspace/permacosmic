@@ -3,6 +3,8 @@
 use crate::config::Config;
 use crate::db::Database;
 use crate::fl;
+use crate::pages::guilds::{self, GuildsPage};
+use crate::pages::homestead::{self, HomesteadPage};
 use crate::pages::plants::{self, PlantsPage};
 use cosmic::cosmic_config::{self, CosmicConfigEntry};
 use cosmic::iced::alignment::Horizontal;
@@ -31,14 +33,22 @@ pub struct AppModel {
     config: Config,
     /// The plant database page.
     plants: PlantsPage,
+    /// The guilds page.
+    guilds: GuildsPage,
+    /// The homestead page.
+    homestead: HomesteadPage,
 }
 
 /// Messages emitted by the application and its widgets.
 #[derive(Debug, Clone)]
 pub enum Message {
     DatabaseOpened(Result<Database, String>),
+    Guilds(guilds::Message),
+    Homestead(homestead::Message),
     LaunchUrl(String),
     Plants(plants::Message),
+    /// Switch to the plants page, then handle the message there.
+    OnPlantsPage(plants::Message),
     ToggleContextPage(ContextPage),
     UpdateConfig(Config),
 }
@@ -78,6 +88,16 @@ impl cosmic::Application for AppModel {
             .icon(icon::from_name("emoji-nature-symbolic"))
             .activate();
 
+        nav.insert()
+            .text(fl!("guilds"))
+            .data::<Page>(Page::Guilds)
+            .icon(icon::from_name("view-grid-symbolic"));
+
+        nav.insert()
+            .text(fl!("homestead"))
+            .data::<Page>(Page::Homestead)
+            .icon(icon::from_name("go-home-symbolic"));
+
         // Create the about widget
         let about = About::default()
             .name(fl!("app-title"))
@@ -111,6 +131,8 @@ impl cosmic::Application for AppModel {
                 },
             ),
             plants: PlantsPage::default(),
+            guilds: GuildsPage::default(),
+            homestead: HomesteadPage::default(),
         };
 
         // Open the database in the background, then set the window title.
@@ -183,6 +205,17 @@ impl cosmic::Application for AppModel {
                     None => drawer,
                 }
             }
+            ContextPage::Planting => {
+                let drawer = widget::context_drawer(
+                    self.homestead.drawer_view().map(Message::Homestead),
+                    Message::ToggleContextPage(ContextPage::Planting),
+                )
+                .title(self.homestead.drawer_title());
+                match self.homestead.drawer_footer() {
+                    Some(footer) => drawer.footer(footer.map(Message::Homestead)),
+                    None => drawer,
+                }
+            }
         }
     }
 
@@ -190,6 +223,8 @@ impl cosmic::Application for AppModel {
     fn dialog(&self) -> Option<Element<'_, Self::Message>> {
         match self.nav.active_data::<Page>() {
             Some(Page::Plants) | None => self.plants.dialog().map(|d| d.map(Message::Plants)),
+            Some(Page::Guilds) => self.guilds.dialog().map(|d| d.map(Message::Guilds)),
+            Some(Page::Homestead) => self.homestead.dialog().map(|d| d.map(Message::Homestead)),
         }
     }
 
@@ -197,6 +232,8 @@ impl cosmic::Application for AppModel {
     fn view(&self) -> Element<'_, Self::Message> {
         let content: Element<_> = match self.nav.active_data::<Page>() {
             Some(Page::Plants) | None => self.plants.view().map(Message::Plants),
+            Some(Page::Guilds) => self.guilds.view().map(Message::Guilds),
+            Some(Page::Homestead) => self.homestead.view().map(Message::Homestead),
         };
 
         widget::container(content)
@@ -226,12 +263,58 @@ impl cosmic::Application for AppModel {
     fn update(&mut self, message: Self::Message) -> Task<cosmic::Action<Self::Message>> {
         match message {
             Message::DatabaseOpened(Ok(db)) => {
-                return self.plants.set_database(db).map(plants_action);
+                return Task::batch([
+                    self.plants.set_database(db.clone()).map(plants_action),
+                    self.guilds.set_database(db.clone()).map(guilds_action),
+                    self.homestead.set_database(db).map(homestead_action),
+                ]);
             }
 
             Message::DatabaseOpened(Err(why)) => {
                 eprintln!("failed to open database: {why}");
-                self.plants.set_database_error(why);
+                self.plants.set_database_error(why.clone());
+                self.guilds.set_database_error(why.clone());
+                self.homestead.set_database_error(why);
+            }
+
+            Message::Homestead(message) => {
+                let (task, output) = self.homestead.update(message);
+                match output {
+                    homestead::Output::None => {}
+                    homestead::Output::ShowDrawer => {
+                        self.context_page = ContextPage::Planting;
+                        self.set_show_context(true);
+                    }
+                    homestead::Output::CloseDrawer => {
+                        if self.context_page == ContextPage::Planting {
+                            self.set_show_context(false);
+                        }
+                    }
+                }
+                return task.map(homestead_action);
+            }
+
+            Message::Guilds(guilds::Message::ShowPlant(id)) => {
+                return self.update(Message::OnPlantsPage(plants::Message::Select(id)));
+            }
+
+            Message::Guilds(message) => {
+                return self.guilds.update(message).map(guilds_action);
+            }
+
+            Message::OnPlantsPage(message) => {
+                let mut tasks = Vec::with_capacity(2);
+                let plants_nav = self
+                    .nav
+                    .iter()
+                    .find(|&id| matches!(self.nav.data::<Page>(id), Some(Page::Plants)));
+                if let Some(id) = plants_nav
+                    && !matches!(self.nav.active_data::<Page>(), Some(Page::Plants))
+                {
+                    tasks.push(self.on_nav_select(id));
+                }
+                tasks.push(self.update(Message::Plants(message)));
+                return Task::batch(tasks);
             }
 
             Message::Plants(message) => {
@@ -247,11 +330,21 @@ impl cosmic::Application for AppModel {
                             self.set_show_context(false);
                         }
                     }
+                    plants::Output::PlantsChanged => {
+                        return Task::batch([
+                            task.map(plants_action),
+                            self.guilds.reload().map(guilds_action),
+                        ]);
+                    }
                 }
                 return task.map(plants_action);
             }
 
             Message::ToggleContextPage(context_page) => {
+                if context_page == ContextPage::Planting {
+                    // The planting drawer's close button discards the edit.
+                    self.homestead.close_drawer();
+                }
                 if self.context_page == context_page {
                     // Toggle visibility of the context drawer when the page is the same.
                     self.toggle_show_context();
@@ -281,13 +374,39 @@ impl cosmic::Application for AppModel {
         // Activate the page in the model.
         self.nav.activate(id);
 
-        self.update_title()
+        // Drawers belong to their page.
+        if matches!(
+            self.context_page,
+            ContextPage::Plant | ContextPage::Planting
+        ) {
+            self.set_show_context(false);
+            self.homestead.close_drawer();
+        }
+
+        // Pick up changes made on other pages.
+        let reload = match self.nav.active_data::<Page>() {
+            Some(Page::Guilds) => self.guilds.reload().map(guilds_action),
+            Some(Page::Homestead) => self.homestead.reload().map(homestead_action),
+            Some(Page::Plants) | None => Task::none(),
+        };
+
+        Task::batch([reload, self.update_title()])
     }
 }
 
 /// Wraps a plants page message for the COSMIC runtime.
 fn plants_action(message: plants::Message) -> cosmic::Action<Message> {
     cosmic::Action::App(Message::Plants(message))
+}
+
+/// Wraps a guilds page message for the COSMIC runtime.
+fn guilds_action(message: guilds::Message) -> cosmic::Action<Message> {
+    cosmic::Action::App(Message::Guilds(message))
+}
+
+/// Wraps a homestead page message for the COSMIC runtime.
+fn homestead_action(message: homestead::Message) -> cosmic::Action<Message> {
+    cosmic::Action::App(Message::Homestead(message))
 }
 
 impl AppModel {
@@ -311,6 +430,8 @@ impl AppModel {
 /// The page to display in the application.
 pub enum Page {
     Plants,
+    Guilds,
+    Homestead,
 }
 
 /// The context page to display in the context drawer.
@@ -319,6 +440,7 @@ pub enum ContextPage {
     #[default]
     About,
     Plant,
+    Planting,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -334,8 +456,10 @@ impl menu::action::MenuAction for MenuAction {
     fn message(&self) -> Self::Message {
         match self {
             MenuAction::About => Message::ToggleContextPage(ContextPage::About),
-            MenuAction::AddPlant => Message::Plants(plants::Message::Add),
-            MenuAction::RestoreHiddenPlants => Message::Plants(plants::Message::RestoreHidden),
+            MenuAction::AddPlant => Message::OnPlantsPage(plants::Message::Add),
+            MenuAction::RestoreHiddenPlants => {
+                Message::OnPlantsPage(plants::Message::RestoreHidden)
+            }
         }
     }
 }
