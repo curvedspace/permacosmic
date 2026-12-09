@@ -2,6 +2,7 @@
 
 //! The homestead page: growing areas and what is planted in them.
 
+use super::journal::entry_summary;
 use super::planting_editor::{self, PlantingEditor};
 use crate::db::{self, Database};
 use crate::fl;
@@ -9,11 +10,17 @@ use crate::guild::Guild;
 use crate::homestead::{
     self, Area, AreaKind, Homestead, MAX_PERMACULTURE_ZONE, Planting, outside_zone,
 };
+use crate::journal::{self as garden_journal, JournalEntry, format_amount};
 use crate::plant::{Plant, Sun};
 use cosmic::iced::{Alignment, Length};
 use cosmic::prelude::*;
 use cosmic::widget::{self, icon, text_editor, tooltip};
 use std::collections::{BTreeSet, HashMap};
+
+/// The most journal entries a planting's drawer lists.
+const MAX_JOURNAL_ENTRIES: usize = 8;
+
+type Loaded = (Vec<Plant>, Vec<Guild>, Homestead, Vec<JournalEntry>);
 
 /// The most plant search results shown when adding a plant.
 const MAX_SEARCH_RESULTS: usize = 8;
@@ -23,7 +30,7 @@ const MAX_HARDINESS_ZONE: u8 = 13;
 
 #[derive(Clone, Debug)]
 pub enum Message {
-    Loaded(Result<(Vec<Plant>, Vec<Guild>, Homestead), String>),
+    Loaded(Result<Loaded, String>),
     HomesteadLoaded(Result<Homestead, String>),
     SiteZone(usize),
     SiteZoneSaved(Result<(), String>),
@@ -48,14 +55,13 @@ pub enum Message {
     ShowPast(bool),
     EditPlanting(i64),
     Editor(planting_editor::Message),
+    /// Opens a journal entry on the journal page; handled by the app.
+    ShowJournalEntry(i64),
+    /// Starts a journal entry about a planting; handled by the app.
+    AddJournalEntry(i64),
 }
 
-/// What the app should do with the context drawer after a page message.
-pub enum Output {
-    None,
-    ShowDrawer,
-    CloseDrawer,
-}
+pub use super::DrawerOutput as Output;
 
 enum Status {
     Loading,
@@ -70,6 +76,7 @@ pub struct HomesteadPage {
     plants: Vec<Plant>,
     guilds: Vec<Guild>,
     homestead: Homestead,
+    journal: Vec<JournalEntry>,
     /// The area being viewed; `None` shows the list of areas.
     open: Option<i64>,
     /// Text of the open area's size field, which may not parse yet.
@@ -99,6 +106,7 @@ impl Default for HomesteadPage {
             plants: Vec::new(),
             guilds: Vec::new(),
             homestead: Homestead::default(),
+            journal: Vec::new(),
             open: None,
             size: String::new(),
             notes: text_editor::Content::new(),
@@ -158,7 +166,14 @@ impl HomesteadPage {
         match &self.db {
             Some(db) => run(
                 db,
-                |db| Ok((db.all_plants()?, db.guilds()?, db.homestead()?)),
+                |db| {
+                    Ok((
+                        db.all_plants()?,
+                        db.guilds()?,
+                        db.homestead()?,
+                        db.journal()?,
+                    ))
+                },
                 Message::Loaded,
             ),
             None => Task::none(),
@@ -261,9 +276,10 @@ impl HomesteadPage {
     )]
     pub fn update(&mut self, message: Message) -> (Task<Message>, Output) {
         let task = match message {
-            Message::Loaded(Ok((plants, guilds, homestead))) => {
+            Message::Loaded(Ok((plants, guilds, homestead, journal))) => {
                 self.plants = plants;
                 self.guilds = guilds;
+                self.journal = journal;
                 self.set_homestead(homestead);
                 Task::none()
             }
@@ -275,7 +291,9 @@ impl HomesteadPage {
                 self.set_homestead(homestead);
                 Task::none()
             }
-            Message::SiteZoneSaved(Ok(())) => Task::none(),
+            Message::SiteZoneSaved(Ok(()))
+            | Message::ShowJournalEntry(_)
+            | Message::AddJournalEntry(_) => Task::none(),
             Message::HomesteadLoaded(Err(why))
             | Message::SiteZoneSaved(Err(why))
             | Message::AreaCreated(Err(why))
@@ -803,7 +821,73 @@ impl HomesteadPage {
             )));
         }
 
-        editor.view(header.into()).map(Message::Editor)
+        widget::column::with_capacity(2)
+            .push(editor.view(header.into()).map(Message::Editor))
+            .push(self.planting_journal(editor.planting_id()))
+            .spacing(spacing.space_l)
+            .into()
+    }
+
+    /// A planting's journal entries and what it has yielded.
+    fn planting_journal(&self, planting_id: i64) -> Element<'_, Message> {
+        let spacing = cosmic::theme::spacing();
+        let entries: Vec<&JournalEntry> = self
+            .journal
+            .iter()
+            .filter(|entry| entry.planting_id == Some(planting_id))
+            .collect();
+
+        let mut column = widget::column::with_capacity(5)
+            .spacing(spacing.space_s)
+            .push(widget::text::heading(fl!("journal")));
+
+        let totals = garden_journal::total_harvest(entries.iter().copied());
+        if !totals.is_empty() {
+            let amounts: Vec<String> = totals
+                .iter()
+                .map(|(unit, amount)| {
+                    fl!(
+                        "journal-amount-unit",
+                        amount = format_amount(*amount),
+                        unit = unit.label()
+                    )
+                })
+                .collect();
+            column = column.push(widget::text::body(fl!(
+                "planting-journal-total",
+                amounts = amounts.join(", ")
+            )));
+        }
+
+        if entries.is_empty() {
+            column = column.push(widget::text::caption(fl!("planting-journal-empty")));
+        } else {
+            column = column.push(entries.iter().take(MAX_JOURNAL_ENTRIES).fold(
+                widget::list_column(),
+                |list, entry| {
+                    list.add(entry_summary(
+                        entry,
+                        true,
+                        Message::ShowJournalEntry(entry.id),
+                    ))
+                },
+            ));
+            let more = entries.len().saturating_sub(MAX_JOURNAL_ENTRIES);
+            if more > 0 {
+                column = column.push(widget::text::caption(fl!(
+                    "planting-journal-more",
+                    count = more
+                )));
+            }
+        }
+
+        column
+            .push(
+                widget::button::standard(fl!("planting-journal-add"))
+                    .leading_icon(icon::from_name("list-add-symbolic"))
+                    .on_press(Message::AddJournalEntry(planting_id)),
+            )
+            .into()
     }
 
     /// Buttons at the bottom of the planting drawer.

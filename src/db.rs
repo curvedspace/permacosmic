@@ -9,7 +9,9 @@
 
 use crate::guild::{Guild, GuildMember};
 use crate::homestead::{Area, AreaKind, Homestead, Planting, PlantingStatus};
+use crate::journal::{EntryKind, JournalEntry, NewPhoto, PhotoId, YieldUnit};
 use crate::plant::{EdiblePart, Function, Layer, Lifecycle, Plant, Sun, Water};
+use crate::tasks::{GardenTask, Recurrence, TaskCategory};
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -121,6 +123,55 @@ const MIGRATIONS: &[&str] = &[
 
     CREATE INDEX plantings_area ON plantings (area_id);
     CREATE INDEX plantings_plant ON plantings (plant_id);
+    ",
+    // 5: tasks
+    "
+    CREATE TABLE tasks (
+        id          INTEGER PRIMARY KEY,
+        title       TEXT NOT NULL,
+        category    TEXT NOT NULL DEFAULT 'other',
+        notes       TEXT NOT NULL DEFAULT '',
+        due_on      TEXT,
+        done_on     TEXT,
+        recurrence  TEXT NOT NULL DEFAULT 'never',
+        area_id     INTEGER REFERENCES areas(id) ON DELETE SET NULL,
+        planting_id INTEGER REFERENCES plantings(id) ON DELETE SET NULL,
+        created_at  TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at  TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE INDEX tasks_due ON tasks (due_on);
+    CREATE INDEX tasks_planting ON tasks (planting_id);
+    ",
+    // 6: journal
+    "
+    CREATE TABLE journal_entries (
+        id          INTEGER PRIMARY KEY,
+        entry_date  TEXT NOT NULL,
+        kind        TEXT NOT NULL DEFAULT 'observation',
+        body        TEXT NOT NULL DEFAULT '',
+        area_id     INTEGER REFERENCES areas(id) ON DELETE SET NULL,
+        planting_id INTEGER REFERENCES plantings(id) ON DELETE SET NULL,
+        plant_id    INTEGER REFERENCES plants(id) ON DELETE SET NULL,
+        amount      REAL,
+        unit        TEXT NOT NULL DEFAULT 'kg',
+        created_at  TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at  TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE INDEX journal_date ON journal_entries (entry_date);
+    CREATE INDEX journal_planting ON journal_entries (planting_id);
+    CREATE INDEX journal_plant ON journal_entries (plant_id);
+
+    CREATE TABLE journal_photos (
+        id        INTEGER PRIMARY KEY,
+        entry_id  INTEGER NOT NULL REFERENCES journal_entries(id) ON DELETE CASCADE,
+        position  INTEGER NOT NULL,
+        thumbnail BLOB NOT NULL,
+        data      BLOB NOT NULL
+    );
+
+    CREATE INDEX journal_photos_entry ON journal_photos (entry_id, position);
     ",
 ];
 
@@ -434,8 +485,8 @@ impl Database {
         Ok(())
     }
 
-    /// Removes a plant. Built-in plants, and plants recorded in the homestead, are
-    /// hidden instead of deleted: built-in ones so that merging a newer built-in plant
+    /// Removes a plant. Built-in plants, and plants recorded in the homestead or the
+    /// journal, are hidden instead of deleted: built-in ones so that merging a newer built-in plant
     /// list doesn't bring them back, and recorded ones to keep the homestead's history.
     pub fn delete_plant(&self, id: i64) -> Result<()> {
         let mut conn = self.conn();
@@ -444,7 +495,8 @@ impl Database {
             "UPDATE plants SET hidden = 1, updated_at = CURRENT_TIMESTAMP
              WHERE id = ?1
                AND (builtin_key IS NOT NULL
-                    OR EXISTS (SELECT 1 FROM plantings WHERE plant_id = ?1))",
+                    OR EXISTS (SELECT 1 FROM plantings WHERE plant_id = ?1)
+                    OR EXISTS (SELECT 1 FROM journal_entries WHERE plant_id = ?1))",
             [id],
         )?;
         tx.execute("DELETE FROM plants WHERE id = ?1 AND hidden = 0", [id])?;
@@ -653,6 +705,282 @@ impl Database {
         Ok(())
     }
 
+    /// Every task, ordered by due date (undated last).
+    pub fn tasks(&self) -> Result<Vec<GardenTask>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare(
+            "SELECT id, title, category, notes, due_on, done_on, recurrence, area_id, planting_id
+             FROM tasks
+             ORDER BY due_on IS NULL, due_on, id",
+        )?;
+        let date = |value: Option<String>| value.and_then(|date| date.parse().ok());
+        let tasks = stmt
+            .query_map([], |row| {
+                Ok(GardenTask {
+                    id: row.get(0)?,
+                    title: row.get(1)?,
+                    category: TaskCategory::from_db(&row.get::<_, String>(2)?)
+                        .unwrap_or(TaskCategory::Other),
+                    notes: row.get(3)?,
+                    due_on: date(row.get(4)?),
+                    done_on: date(row.get(5)?),
+                    recurrence: Recurrence::from_db(&row.get::<_, String>(6)?)
+                        .unwrap_or(Recurrence::Never),
+                    area_id: row.get(7)?,
+                    planting_id: row.get(8)?,
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(tasks)
+    }
+
+    /// Adds a task and returns its id.
+    pub fn insert_task(&self, task: &GardenTask) -> Result<i64> {
+        let conn = self.conn();
+        insert_task(&conn, task)
+    }
+
+    pub fn update_task(&self, task: &GardenTask) -> Result<()> {
+        let updated = self.conn().execute(
+            "UPDATE tasks SET title = ?2, category = ?3, notes = ?4, due_on = ?5, done_on = ?6,
+                recurrence = ?7, area_id = ?8, planting_id = ?9, updated_at = CURRENT_TIMESTAMP
+             WHERE id = ?1",
+            params![
+                task.id,
+                task.title,
+                task.category.as_str(),
+                task.notes,
+                task.due_on.map(|date| date.to_string()),
+                task.done_on.map(|date| date.to_string()),
+                task.recurrence.as_str(),
+                task.area_id,
+                task.planting_id,
+            ],
+        )?;
+        if updated == 0 {
+            return Err(Error::Sqlite(rusqlite::Error::QueryReturnedNoRows));
+        }
+        Ok(())
+    }
+
+    pub fn delete_task(&self, id: i64) -> Result<()> {
+        self.conn()
+            .execute("DELETE FROM tasks WHERE id = ?1", [id])?;
+        Ok(())
+    }
+
+    /// Marks a task done on `date`, or not done when `date` is `None`.
+    ///
+    /// Completing a repeating task schedules its next occurrence, and completing a
+    /// planting task marks a planned planting as growing from that date.
+    pub fn set_task_done(&self, id: i64, date: Option<jiff::civil::Date>) -> Result<()> {
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        tx.execute(
+            "UPDATE tasks SET done_on = ?2, updated_at = CURRENT_TIMESTAMP WHERE id = ?1",
+            params![id, date.map(|date| date.to_string())],
+        )?;
+
+        if let Some(done_on) = date {
+            let task = tx.query_row(
+                "SELECT title, category, notes, due_on, recurrence, area_id, planting_id
+                 FROM tasks WHERE id = ?1",
+                [id],
+                |row| {
+                    Ok(GardenTask {
+                        id,
+                        title: row.get(0)?,
+                        category: TaskCategory::from_db(&row.get::<_, String>(1)?)
+                            .unwrap_or(TaskCategory::Other),
+                        notes: row.get(2)?,
+                        due_on: row
+                            .get::<_, Option<String>>(3)?
+                            .and_then(|date| date.parse().ok()),
+                        done_on: Some(done_on),
+                        recurrence: Recurrence::from_db(&row.get::<_, String>(4)?)
+                            .unwrap_or(Recurrence::Never),
+                        area_id: row.get(5)?,
+                        planting_id: row.get(6)?,
+                    })
+                },
+            )?;
+
+            if let Some(next) = task.next_occurrence(done_on) {
+                insert_task(&tx, &next)?;
+            }
+
+            if task.category == TaskCategory::Plant
+                && let Some(planting_id) = task.planting_id
+            {
+                tx.execute(
+                    "UPDATE plantings
+                     SET status = 'growing', planted_on = COALESCE(planted_on, ?2),
+                         updated_at = CURRENT_TIMESTAMP
+                     WHERE id = ?1 AND status = 'planned'",
+                    params![planting_id, done_on.to_string()],
+                )?;
+            }
+        }
+
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Every journal entry, newest first, with the ids of its photos.
+    pub fn journal(&self) -> Result<Vec<JournalEntry>> {
+        let conn = self.conn();
+
+        let mut photos: HashMap<i64, Vec<PhotoId>> = HashMap::new();
+        let mut stmt =
+            conn.prepare("SELECT entry_id, id FROM journal_photos ORDER BY entry_id, position")?;
+        for row in stmt.query_map([], |row| Ok((row.get::<_, i64>(0)?, row.get(1)?)))? {
+            let (entry_id, photo_id) = row?;
+            photos.entry(entry_id).or_default().push(photo_id);
+        }
+
+        let mut stmt = conn.prepare(
+            "SELECT id, entry_date, kind, body, area_id, planting_id, plant_id, amount, unit
+             FROM journal_entries
+             ORDER BY entry_date DESC, id DESC",
+        )?;
+        let entries = stmt
+            .query_map([], |row| {
+                let id: i64 = row.get(0)?;
+                let Ok(date) = row.get::<_, String>(1)?.parse() else {
+                    return Ok(None);
+                };
+                Ok(Some(JournalEntry {
+                    id,
+                    date,
+                    kind: EntryKind::from_db(&row.get::<_, String>(2)?).unwrap_or(EntryKind::Note),
+                    text: row.get(3)?,
+                    area_id: row.get(4)?,
+                    planting_id: row.get(5)?,
+                    plant_id: row.get(6)?,
+                    amount: row.get(7)?,
+                    unit: YieldUnit::from_db(&row.get::<_, String>(8)?)
+                        .unwrap_or(YieldUnit::Kilograms),
+                    photos: Vec::new(),
+                }))
+            })?
+            .filter_map(std::result::Result::transpose)
+            .collect::<rusqlite::Result<Vec<_>>>()?
+            .into_iter()
+            .map(|mut entry| {
+                entry.photos = photos.remove(&entry.id).unwrap_or_default();
+                entry
+            })
+            .collect();
+        Ok(entries)
+    }
+
+    /// The thumbnails of the given photos.
+    pub fn journal_thumbnails(&self, ids: &[PhotoId]) -> Result<Vec<(PhotoId, Vec<u8>)>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare("SELECT thumbnail FROM journal_photos WHERE id = ?1")?;
+        let mut thumbnails = Vec::with_capacity(ids.len());
+        for &id in ids {
+            if let Some(data) = stmt.query_row([id], |row| row.get(0)).optional()? {
+                thumbnails.push((id, data));
+            }
+        }
+        Ok(thumbnails)
+    }
+
+    /// A journal photo at full size.
+    pub fn journal_photo(&self, id: PhotoId) -> Result<Option<Vec<u8>>> {
+        Ok(self
+            .conn()
+            .query_row(
+                "SELECT data FROM journal_photos WHERE id = ?1",
+                [id],
+                |row| row.get(0),
+            )
+            .optional()?)
+    }
+
+    /// Adds or updates a journal entry and returns its id.
+    ///
+    /// The entry's `photos` lists the existing photos to keep, in order; others are
+    /// removed. `new_photos` are added after them.
+    pub fn save_journal_entry(&self, entry: &JournalEntry, new_photos: &[NewPhoto]) -> Result<i64> {
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        let date = entry.date.to_string();
+        let id = if entry.id == 0 {
+            tx.execute(
+                "INSERT INTO journal_entries
+                    (entry_date, kind, body, area_id, planting_id, plant_id, amount, unit)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                params![
+                    date,
+                    entry.kind.as_str(),
+                    entry.text,
+                    entry.area_id,
+                    entry.planting_id,
+                    entry.plant_id,
+                    entry.amount,
+                    entry.unit.as_str(),
+                ],
+            )?;
+            tx.last_insert_rowid()
+        } else {
+            let updated = tx.execute(
+                "UPDATE journal_entries
+                 SET entry_date = ?1, kind = ?2, body = ?3, area_id = ?4, planting_id = ?5,
+                     plant_id = ?6, amount = ?7, unit = ?8, updated_at = CURRENT_TIMESTAMP
+                 WHERE id = ?9",
+                params![
+                    date,
+                    entry.kind.as_str(),
+                    entry.text,
+                    entry.area_id,
+                    entry.planting_id,
+                    entry.plant_id,
+                    entry.amount,
+                    entry.unit.as_str(),
+                    entry.id,
+                ],
+            )?;
+            if updated == 0 {
+                return Err(Error::Sqlite(rusqlite::Error::QueryReturnedNoRows));
+            }
+            entry.id
+        };
+
+        let existing: Vec<PhotoId> = tx
+            .prepare("SELECT id FROM journal_photos WHERE entry_id = ?1")?
+            .query_map([id], |row| row.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        for photo in existing.iter().filter(|p| !entry.photos.contains(p)) {
+            tx.execute("DELETE FROM journal_photos WHERE id = ?1", [photo])?;
+        }
+        for (position, photo) in (0_i64..).zip(&entry.photos) {
+            tx.execute(
+                "UPDATE journal_photos SET position = ?3 WHERE id = ?1 AND entry_id = ?2",
+                params![photo, id, position],
+            )?;
+        }
+        let kept = i64::try_from(entry.photos.len()).unwrap_or(i64::MAX);
+        for (position, photo) in (kept..).zip(new_photos) {
+            tx.execute(
+                "INSERT INTO journal_photos (entry_id, position, thumbnail, data)
+                 VALUES (?1, ?2, ?3, ?4)",
+                params![id, position, photo.thumbnail, photo.data],
+            )?;
+        }
+
+        tx.commit()?;
+        Ok(id)
+    }
+
+    /// Removes a journal entry and its photos.
+    pub fn delete_journal_entry(&self, id: i64) -> Result<()> {
+        self.conn()
+            .execute("DELETE FROM journal_entries WHERE id = ?1", [id])?;
+        Ok(())
+    }
+
     /// Every guild with its members, ordered by name.
     pub fn guilds(&self) -> Result<Vec<Guild>> {
         let conn = self.conn();
@@ -722,6 +1050,25 @@ impl Database {
         };
         Ok(())
     }
+}
+
+fn insert_task(conn: &Connection, task: &GardenTask) -> Result<i64> {
+    conn.execute(
+        "INSERT INTO tasks
+            (title, category, notes, due_on, done_on, recurrence, area_id, planting_id)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        params![
+            task.title,
+            task.category.as_str(),
+            task.notes,
+            task.due_on.map(|date| date.to_string()),
+            task.done_on.map(|date| date.to_string()),
+            task.recurrence.as_str(),
+            task.area_id,
+            task.planting_id,
+        ],
+    )?;
+    Ok(conn.last_insert_rowid())
 }
 
 fn write_guild(tx: &Transaction<'_>, guild: &Guild) -> Result<()> {
@@ -1212,5 +1559,127 @@ mod tests {
             .find(|p| p.id == plant_id);
         assert!(hidden.is_some_and(|p| p.hidden), "kept for the homestead");
         assert_eq!(db.homestead().unwrap().plantings.len(), 1);
+    }
+
+    #[test]
+    fn tasks_round_trip() {
+        use crate::tasks::{GardenTask, Recurrence, TaskCategory};
+
+        let db = Database::open_in_memory().unwrap();
+        let mut task = GardenTask::new("Prune apples".into());
+        task.id = db.insert_task(&task).unwrap();
+        task.category = TaskCategory::Prune;
+        task.due_on = Some(jiff::civil::date(2027, 2, 1));
+        task.recurrence = Recurrence::Yearly;
+        task.notes = "Before bud break.".into();
+        db.update_task(&task).unwrap();
+        assert_eq!(db.tasks().unwrap(), vec![task.clone()]);
+
+        db.delete_task(task.id).unwrap();
+        assert!(db.tasks().unwrap().is_empty());
+    }
+
+    #[test]
+    fn completing_repeating_tasks_schedules_the_next() {
+        use crate::tasks::{GardenTask, Recurrence};
+        use jiff::civil::date;
+
+        let db = Database::open_in_memory().unwrap();
+        let mut task = GardenTask::new("Water seedlings".into());
+        task.recurrence = Recurrence::Weekly;
+        task.due_on = Some(date(2026, 6, 1));
+        let id = db.insert_task(&task).unwrap();
+
+        db.set_task_done(id, Some(date(2026, 6, 2))).unwrap();
+        let tasks = db.tasks().unwrap();
+        assert_eq!(tasks.len(), 2);
+        assert_eq!(tasks[0].done_on, Some(date(2026, 6, 2)));
+        assert_eq!(tasks[1].due_on, Some(date(2026, 6, 8)));
+        assert_eq!(tasks[1].done_on, None);
+
+        // Un-completing doesn't schedule anything more.
+        db.set_task_done(id, None).unwrap();
+        assert_eq!(db.tasks().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn completing_a_planting_task_starts_the_planting() {
+        use crate::homestead::{Area, Planting, PlantingStatus};
+        use crate::tasks::{GardenTask, TaskCategory};
+        use jiff::civil::date;
+
+        let db = Database::open_in_memory().unwrap();
+        let area_id = db.insert_area(&Area::new("Bed".into())).unwrap();
+        let plant_id = db.plants().unwrap()[0].id;
+        let planting_id = db
+            .insert_plantings(&[Planting::new(area_id, plant_id)])
+            .unwrap()[0];
+
+        let mut task = GardenTask::new("Plant it".into());
+        task.category = TaskCategory::Plant;
+        task.planting_id = Some(planting_id);
+        let id = db.insert_task(&task).unwrap();
+        db.set_task_done(id, Some(date(2026, 4, 20))).unwrap();
+
+        let planting = &db.homestead().unwrap().plantings[0];
+        assert_eq!(planting.status, PlantingStatus::Growing);
+        assert_eq!(planting.planted_on, Some(date(2026, 4, 20)));
+    }
+
+    #[test]
+    fn journal_entries_and_photos_round_trip() {
+        use crate::journal::{EntryKind, JournalEntry, NewPhoto, YieldUnit};
+        use jiff::civil::date;
+
+        let photo = |n: u8| NewPhoto {
+            data: vec![n; 4],
+            thumbnail: vec![n],
+        };
+        let db = Database::open_in_memory().unwrap();
+        let plant_id = db.plants().unwrap()[0].id;
+
+        let mut entry = JournalEntry::new(date(2026, 8, 1));
+        entry.kind = EntryKind::Harvest;
+        entry.text = "First figs.".into();
+        entry.plant_id = Some(plant_id);
+        entry.amount = Some(1.5);
+        entry.unit = YieldUnit::Kilograms;
+        entry.id = db
+            .save_journal_entry(&entry, &[photo(1), photo(2), photo(3)])
+            .unwrap();
+
+        let saved = db.journal().unwrap();
+        assert_eq!(saved.len(), 1);
+        let ids = saved[0].photos.clone();
+        assert_eq!(ids.len(), 3);
+        entry.photos.clone_from(&ids);
+        assert_eq!(saved[0], entry);
+        assert_eq!(db.journal_photo(ids[1]).unwrap(), Some(vec![2; 4]));
+        assert_eq!(
+            db.journal_thumbnails(&ids[..1]).unwrap(),
+            vec![(ids[0], vec![1])]
+        );
+
+        // Drop the first photo, swap the others and add one.
+        entry.photos = vec![ids[2], ids[1]];
+        db.save_journal_entry(&entry, &[photo(4)]).unwrap();
+        let photos = db.journal().unwrap()[0].photos.clone();
+        assert_eq!(photos.len(), 3);
+        assert_eq!(&photos[..2], &[ids[2], ids[1]]);
+        assert_eq!(db.journal_photo(ids[0]).unwrap(), None);
+        assert_eq!(db.journal_photo(photos[2]).unwrap(), Some(vec![4; 4]));
+
+        // A plant with harvests is hidden rather than deleted.
+        db.delete_plant(plant_id).unwrap();
+        assert!(
+            db.all_plants()
+                .unwrap()
+                .iter()
+                .any(|p| p.id == plant_id && p.hidden)
+        );
+
+        db.delete_journal_entry(entry.id).unwrap();
+        assert!(db.journal().unwrap().is_empty());
+        assert_eq!(db.journal_photo(photos[2]).unwrap(), None);
     }
 }

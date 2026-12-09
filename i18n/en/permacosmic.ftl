@@ -58,7 +58,7 @@ plant-edit = Edit
 plant-edit-title = Edit Plant
 plant-delete = Delete
 plant-delete-title = Delete { $name }?
-plant-delete-body = This plant and its image will be permanently deleted. If it's recorded in your homestead, it will be hidden instead so your records are kept.
+plant-delete-body = This plant and its image will be permanently deleted. If it's recorded in your homestead or journal, it will be hidden instead so your records are kept.
 plant-delete-builtin-body = This built-in plant will be hidden. You can bring it back with Plants › Restore Hidden Plants.
 
 editor-image-choose = Choose Image…
@@ -181,6 +181,151 @@ planting-status-planned = Planned
 planting-status-growing = Growing
 planting-status-finished = Finished
 planting-status-died = Died
+
+## Journal
+
+journal = Journal
+journal-loading = Loading the journal…
+journal-load-error = Couldn't load the journal: { $error }
+journal-save-error = Couldn't save: { $error }
+journal-new = New Entry
+journal-search = Search the journal
+journal-kind-all = All entries
+journal-empty = Nothing here yet. Use New Entry to record what you see, do or harvest.
+journal-no-matches = No entries match.
+journal-harvests = Harvests in { $year }
+journal-harvests-empty = No harvests recorded in { $year }.
+journal-previous-year = Previous year
+journal-next-year = Next year
+journal-unlinked = Not linked to a plant
+journal-harvest-count = { $count ->
+    [one] { $count } harvest
+   *[other] { $count } harvests
+}
+journal-photo-count = { $count ->
+    [one] { $count } photo
+   *[other] { $count } photos
+}
+journal-amount-unit = { $amount } { $unit }
+journal-new-title = New Entry
+journal-edit-title = Edit Entry
+journal-date = Date (YYYY-MM-DD)
+journal-kind = Kind
+journal-amount = Amount harvested
+journal-unit = Unit
+journal-text = Notes
+journal-photos = Photos
+journal-add-photos = Add Photos…
+journal-photos-choose = Choose Photos
+journal-photo-remove = Remove photo
+journal-photo-loading = Loading photo…
+journal-delete = Delete Entry
+planting-journal-total = Harvested so far: { $amounts }
+planting-journal-empty = No journal entries for this planting yet.
+planting-journal-more = { $count ->
+    [one] { $count } older entry is in the Journal.
+   *[other] { $count } older entries are in the Journal.
+}
+planting-journal-add = Add Journal Entry
+journal-delete-title = Delete this entry?
+journal-delete-body = The entry and its photos will be permanently deleted.
+journal-error-date = Enter the date as YYYY-MM-DD.
+journal-error-amount = Enter the amount as a number greater than zero, or leave it empty.
+journal-error-empty = Write a note, add a photo or record an amount.
+
+entry-kind-observation = Observation
+entry-kind-harvest = Harvest
+entry-kind-problem = Problem
+entry-kind-weather = Weather
+entry-kind-note = Note
+
+unit-kg = kg
+unit-g = g
+unit-items = items
+unit-bunches = bunches
+unit-l = litres
+
+## Calendar and tasks
+
+calendar = Calendar
+calendar-loading = Loading tasks…
+calendar-load-error = Couldn't load tasks: { $error }
+calendar-save-error = Couldn't save: { $error }
+calendar-today = Today
+calendar-previous-month = Previous month
+calendar-next-month = Next month
+calendar-month = { $month } { $year }
+date-long = { $day } { $month } { $year }
+calendar-show-all = Show All Tasks
+calendar-day-empty = Nothing on this day.
+calendar-planted = Planted { $plant } in { $area }
+calendar-day-tasks = { $count ->
+    [one] { $count } task
+   *[other] { $count } tasks
+}
+task-new = New Task
+agenda-overdue = Overdue
+agenda-today = Today
+agenda-this-week = Next 7 days
+agenda-later = Later
+agenda-undated = No date
+agenda-done = Completed
+agenda-empty = Nothing to do. Add a task with New Task.
+agenda-show-done = Show completed tasks
+planned-plantings = Planned plantings without a task
+planned-planting-add-task = Add Task
+task-plant-title = Plant { $plant } in { $area }
+task-due = Due { $date }
+task-done-on = Done { $date }
+task-mark-done = Mark as done
+task-new-title = New Task
+task-edit-title = Edit Task
+task-title = Title
+task-category = Category
+task-due-on = Due date (YYYY-MM-DD)
+task-recurrence = Repeats
+task-area = Area
+task-planting = Planting
+task-delete = Delete Task
+task-error-title = Enter a title.
+task-error-date = Enter the due date as YYYY-MM-DD, or leave it empty.
+task-plant-note = Completing this task marks the planting as growing.
+
+task-category-sow = Sow
+task-category-plant = Plant
+task-category-prune = Prune
+task-category-harvest = Harvest
+task-category-water = Water
+task-category-feed = Feed
+task-category-mulch = Mulch
+task-category-maintain = Maintenance
+task-category-other = Other
+
+recurrence-never = Doesn't repeat
+recurrence-weekly = Every week
+recurrence-monthly = Every month
+recurrence-yearly = Every year
+
+month-1 = January
+month-2 = February
+month-3 = March
+month-4 = April
+month-5 = May
+month-6 = June
+month-7 = July
+month-8 = August
+month-9 = September
+month-10 = October
+month-11 = November
+month-12 = December
+
+weekday-1 = Mon
+weekday-2 = Tue
+weekday-3 = Wed
+weekday-4 = Thu
+weekday-5 = Fri
+weekday-6 = Sat
+weekday-7 = Sun
 
 ## Layers
 

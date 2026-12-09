@@ -11,6 +11,9 @@ use std::path::Path;
 /// Longest edge, in pixels, of a stored photo.
 const MAX_EDGE: u32 = 1600;
 
+/// Longest edge, in pixels, of a thumbnail.
+const THUMBNAIL_EDGE: u32 = 320;
+
 /// JPEG quality of stored photos.
 const JPEG_QUALITY: u8 = 85;
 
@@ -35,7 +38,16 @@ pub fn prepare(bytes: &[u8]) -> Result<Vec<u8>, String> {
     if image.width() > MAX_EDGE || image.height() > MAX_EDGE {
         image = image.resize(MAX_EDGE, MAX_EDGE, FilterType::Lanczos3);
     }
+    encode(&image)
+}
 
+/// Makes a small JPEG preview of a photo prepared with [`prepare`].
+pub fn thumbnail(jpeg: &[u8]) -> Result<Vec<u8>, String> {
+    let image = image::load_from_memory(jpeg).map_err(|why| why.to_string())?;
+    encode(&image.thumbnail(THUMBNAIL_EDGE, THUMBNAIL_EDGE))
+}
+
+fn encode(image: &DynamicImage) -> Result<Vec<u8>, String> {
     let mut jpeg = Vec::new();
     JpegEncoder::new_with_quality(&mut jpeg, JPEG_QUALITY)
         .encode_image(&image.to_rgb8())
@@ -68,6 +80,13 @@ mod tests {
         let jpeg = prepare(&png(300, 200)).unwrap();
         let image = image::load_from_memory(&jpeg).unwrap();
         assert_eq!((image.width(), image.height()), (300, 200));
+    }
+
+    #[test]
+    fn thumbnails_are_small() {
+        let jpeg = prepare(&png(1600, 1200)).unwrap();
+        let thumb = image::load_from_memory(&thumbnail(&jpeg).unwrap()).unwrap();
+        assert_eq!((thumb.width(), thumb.height()), (320, 240));
     }
 
     #[test]

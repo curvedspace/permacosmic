@@ -6,9 +6,11 @@ mod db;
 mod guild;
 mod homestead;
 mod i18n;
+mod journal;
 mod pages;
 mod photo;
 mod plant;
+mod tasks;
 
 fn main() -> cosmic::iced::Result {
     // Get the system's preferred languages.

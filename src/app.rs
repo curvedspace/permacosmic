@@ -3,8 +3,11 @@
 use crate::config::Config;
 use crate::db::Database;
 use crate::fl;
+use crate::pages::DrawerOutput;
+use crate::pages::calendar::{self, CalendarPage};
 use crate::pages::guilds::{self, GuildsPage};
 use crate::pages::homestead::{self, HomesteadPage};
+use crate::pages::journal::{self, JournalPage};
 use crate::pages::plants::{self, PlantsPage};
 use cosmic::cosmic_config::{self, CosmicConfigEntry};
 use cosmic::iced::alignment::Horizontal;
@@ -37,6 +40,10 @@ pub struct AppModel {
     guilds: GuildsPage,
     /// The homestead page.
     homestead: HomesteadPage,
+    /// The calendar and tasks page.
+    calendar: CalendarPage,
+    /// The journal page.
+    journal: JournalPage,
 }
 
 /// Messages emitted by the application and its widgets.
@@ -45,10 +52,14 @@ pub enum Message {
     DatabaseOpened(Result<Database, String>),
     Guilds(guilds::Message),
     Homestead(homestead::Message),
+    Calendar(calendar::Message),
+    Journal(journal::Message),
     LaunchUrl(String),
     Plants(plants::Message),
     /// Switch to the plants page, then handle the message there.
     OnPlantsPage(plants::Message),
+    /// Switch to the journal page, then handle the message there.
+    OnJournalPage(journal::Message),
     ToggleContextPage(ContextPage),
     UpdateConfig(Config),
 }
@@ -85,7 +96,7 @@ impl cosmic::Application for AppModel {
         nav.insert()
             .text(fl!("plants"))
             .data::<Page>(Page::Plants)
-            .icon(icon::from_name("emoji-nature-symbolic"))
+            .icon(crate::pages::leaf_icon().icon())
             .activate();
 
         nav.insert()
@@ -97,6 +108,16 @@ impl cosmic::Application for AppModel {
             .text(fl!("homestead"))
             .data::<Page>(Page::Homestead)
             .icon(icon::from_name("go-home-symbolic"));
+
+        nav.insert()
+            .text(fl!("calendar"))
+            .data::<Page>(Page::Calendar)
+            .icon(icon::from_name("x-office-calendar-symbolic"));
+
+        nav.insert()
+            .text(fl!("journal"))
+            .data::<Page>(Page::Journal)
+            .icon(icon::from_name("accessories-text-editor-symbolic"));
 
         // Create the about widget
         let about = About::default()
@@ -133,6 +154,8 @@ impl cosmic::Application for AppModel {
             plants: PlantsPage::default(),
             guilds: GuildsPage::default(),
             homestead: HomesteadPage::default(),
+            calendar: CalendarPage::default(),
+            journal: JournalPage::default(),
         };
 
         // Open the database in the background, then set the window title.
@@ -205,6 +228,28 @@ impl cosmic::Application for AppModel {
                     None => drawer,
                 }
             }
+            ContextPage::Task => {
+                let drawer = widget::context_drawer(
+                    self.calendar.drawer_view().map(Message::Calendar),
+                    Message::ToggleContextPage(ContextPage::Task),
+                )
+                .title(self.calendar.drawer_title());
+                match self.calendar.drawer_footer() {
+                    Some(footer) => drawer.footer(footer.map(Message::Calendar)),
+                    None => drawer,
+                }
+            }
+            ContextPage::JournalEntry => {
+                let drawer = widget::context_drawer(
+                    self.journal.drawer_view().map(Message::Journal),
+                    Message::ToggleContextPage(ContextPage::JournalEntry),
+                )
+                .title(self.journal.drawer_title());
+                match self.journal.drawer_footer() {
+                    Some(footer) => drawer.footer(footer.map(Message::Journal)),
+                    None => drawer,
+                }
+            }
             ContextPage::Planting => {
                 let drawer = widget::context_drawer(
                     self.homestead.drawer_view().map(Message::Homestead),
@@ -225,6 +270,8 @@ impl cosmic::Application for AppModel {
             Some(Page::Plants) | None => self.plants.dialog().map(|d| d.map(Message::Plants)),
             Some(Page::Guilds) => self.guilds.dialog().map(|d| d.map(Message::Guilds)),
             Some(Page::Homestead) => self.homestead.dialog().map(|d| d.map(Message::Homestead)),
+            Some(Page::Calendar) => None,
+            Some(Page::Journal) => self.journal.dialog().map(|d| d.map(Message::Journal)),
         }
     }
 
@@ -234,6 +281,8 @@ impl cosmic::Application for AppModel {
             Some(Page::Plants) | None => self.plants.view().map(Message::Plants),
             Some(Page::Guilds) => self.guilds.view().map(Message::Guilds),
             Some(Page::Homestead) => self.homestead.view().map(Message::Homestead),
+            Some(Page::Calendar) => self.calendar.view().map(Message::Calendar),
+            Some(Page::Journal) => self.journal.view().map(Message::Journal),
         };
 
         widget::container(content)
@@ -262,11 +311,26 @@ impl cosmic::Application for AppModel {
     /// Handles messages emitted by the application and its widgets.
     fn update(&mut self, message: Self::Message) -> Task<cosmic::Action<Self::Message>> {
         match message {
+            Message::Homestead(homestead::Message::ShowJournalEntry(id))
+            | Message::Calendar(calendar::Message::ShowJournalEntry(id)) => {
+                return self.update(Message::OnJournalPage(journal::Message::Open(id)));
+            }
+
+            Message::Homestead(homestead::Message::AddJournalEntry(planting_id)) => {
+                return self.update(Message::OnJournalPage(journal::Message::NewEntryFor(
+                    planting_id,
+                )));
+            }
+
             Message::DatabaseOpened(Ok(db)) => {
                 return Task::batch([
                     self.plants.set_database(db.clone()).map(plants_action),
                     self.guilds.set_database(db.clone()).map(guilds_action),
-                    self.homestead.set_database(db).map(homestead_action),
+                    self.homestead
+                        .set_database(db.clone())
+                        .map(homestead_action),
+                    self.calendar.set_database(db.clone()).map(calendar_action),
+                    self.journal.set_database(db).map(journal_action),
                 ]);
             }
 
@@ -274,23 +338,26 @@ impl cosmic::Application for AppModel {
                 eprintln!("failed to open database: {why}");
                 self.plants.set_database_error(why.clone());
                 self.guilds.set_database_error(why.clone());
-                self.homestead.set_database_error(why);
+                self.homestead.set_database_error(why.clone());
+                self.calendar.set_database_error(why.clone());
+                self.journal.set_database_error(why);
+            }
+
+            Message::Calendar(message) => {
+                let (task, output) = self.calendar.update(message);
+                self.update_drawer(output, ContextPage::Task);
+                return task.map(calendar_action);
+            }
+
+            Message::Journal(message) => {
+                let (task, output) = self.journal.update(message);
+                self.update_drawer(output, ContextPage::JournalEntry);
+                return task.map(journal_action);
             }
 
             Message::Homestead(message) => {
                 let (task, output) = self.homestead.update(message);
-                match output {
-                    homestead::Output::None => {}
-                    homestead::Output::ShowDrawer => {
-                        self.context_page = ContextPage::Planting;
-                        self.set_show_context(true);
-                    }
-                    homestead::Output::CloseDrawer => {
-                        if self.context_page == ContextPage::Planting {
-                            self.set_show_context(false);
-                        }
-                    }
-                }
+                self.update_drawer(output, ContextPage::Planting);
                 return task.map(homestead_action);
             }
 
@@ -303,33 +370,21 @@ impl cosmic::Application for AppModel {
             }
 
             Message::OnPlantsPage(message) => {
-                let mut tasks = Vec::with_capacity(2);
-                let plants_nav = self
-                    .nav
-                    .iter()
-                    .find(|&id| matches!(self.nav.data::<Page>(id), Some(Page::Plants)));
-                if let Some(id) = plants_nav
-                    && !matches!(self.nav.active_data::<Page>(), Some(Page::Plants))
-                {
-                    tasks.push(self.on_nav_select(id));
-                }
-                tasks.push(self.update(Message::Plants(message)));
-                return Task::batch(tasks);
+                let show = self.show_page(Page::Plants);
+                return Task::batch([show, self.update(Message::Plants(message))]);
+            }
+
+            Message::OnJournalPage(message) => {
+                let show = self.show_page(Page::Journal);
+                return Task::batch([show, self.update(Message::Journal(message))]);
             }
 
             Message::Plants(message) => {
                 let (task, output) = self.plants.update(message);
                 match output {
                     plants::Output::None => {}
-                    plants::Output::ShowDrawer => {
-                        self.context_page = ContextPage::Plant;
-                        self.set_show_context(true);
-                    }
-                    plants::Output::CloseDrawer => {
-                        if self.context_page == ContextPage::Plant {
-                            self.set_show_context(false);
-                        }
-                    }
+                    plants::Output::ShowDrawer => self.open_drawer(ContextPage::Plant),
+                    plants::Output::CloseDrawer => self.close_drawer(ContextPage::Plant),
                     plants::Output::PlantsChanged => {
                         return Task::batch([
                             task.map(plants_action),
@@ -341,9 +396,12 @@ impl cosmic::Application for AppModel {
             }
 
             Message::ToggleContextPage(context_page) => {
-                if context_page == ContextPage::Planting {
-                    // The planting drawer's close button discards the edit.
-                    self.homestead.close_drawer();
+                // A drawer's close button discards its edit.
+                match context_page {
+                    ContextPage::Planting => self.homestead.close_drawer(),
+                    ContextPage::Task => self.calendar.close_drawer(),
+                    ContextPage::JournalEntry => self.journal.close_drawer(),
+                    ContextPage::About | ContextPage::Plant => {}
                 }
                 if self.context_page == context_page {
                     // Toggle visibility of the context drawer when the page is the same.
@@ -375,18 +433,19 @@ impl cosmic::Application for AppModel {
         self.nav.activate(id);
 
         // Drawers belong to their page.
-        if matches!(
-            self.context_page,
-            ContextPage::Plant | ContextPage::Planting
-        ) {
+        if self.context_page != ContextPage::About {
             self.set_show_context(false);
             self.homestead.close_drawer();
+            self.calendar.close_drawer();
+            self.journal.close_drawer();
         }
 
         // Pick up changes made on other pages.
         let reload = match self.nav.active_data::<Page>() {
             Some(Page::Guilds) => self.guilds.reload().map(guilds_action),
             Some(Page::Homestead) => self.homestead.reload().map(homestead_action),
+            Some(Page::Calendar) => self.calendar.reload().map(calendar_action),
+            Some(Page::Journal) => self.journal.reload().map(journal_action),
             Some(Page::Plants) | None => Task::none(),
         };
 
@@ -409,7 +468,54 @@ fn homestead_action(message: homestead::Message) -> cosmic::Action<Message> {
     cosmic::Action::App(Message::Homestead(message))
 }
 
+/// Wraps a journal page message for the COSMIC runtime.
+fn journal_action(message: journal::Message) -> cosmic::Action<Message> {
+    cosmic::Action::App(Message::Journal(message))
+}
+
+/// Wraps a calendar page message for the COSMIC runtime.
+fn calendar_action(message: calendar::Message) -> cosmic::Action<Message> {
+    cosmic::Action::App(Message::Calendar(message))
+}
+
 impl AppModel {
+    /// Shows a page's context drawer.
+    fn open_drawer(&mut self, page: ContextPage) {
+        self.context_page = page;
+        self.set_show_context(true);
+    }
+
+    /// Switches to `page` unless it is already showing.
+    fn show_page(&mut self, page: Page) -> Task<cosmic::Action<Message>> {
+        if self.nav.active_data::<Page>() == Some(&page) {
+            return Task::none();
+        }
+        let id = self
+            .nav
+            .iter()
+            .find(|&id| self.nav.data::<Page>(id) == Some(&page));
+        match id {
+            Some(id) => cosmic::Application::on_nav_select(self, id),
+            None => Task::none(),
+        }
+    }
+
+    /// Shows or hides a page's drawer as the page asked.
+    fn update_drawer(&mut self, output: DrawerOutput, page: ContextPage) {
+        match output {
+            DrawerOutput::None => {}
+            DrawerOutput::ShowDrawer => self.open_drawer(page),
+            DrawerOutput::CloseDrawer => self.close_drawer(page),
+        }
+    }
+
+    /// Hides a page's context drawer, if it is the one showing.
+    fn close_drawer(&mut self, page: ContextPage) {
+        if self.context_page == page {
+            self.set_show_context(false);
+        }
+    }
+
     /// Updates the header and window titles.
     pub fn update_title(&mut self) -> Task<cosmic::Action<Message>> {
         let mut window_title = fl!("app-title");
@@ -428,10 +534,13 @@ impl AppModel {
 }
 
 /// The page to display in the application.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Page {
     Plants,
     Guilds,
     Homestead,
+    Calendar,
+    Journal,
 }
 
 /// The context page to display in the context drawer.
@@ -441,6 +550,8 @@ pub enum ContextPage {
     About,
     Plant,
     Planting,
+    Task,
+    JournalEntry,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

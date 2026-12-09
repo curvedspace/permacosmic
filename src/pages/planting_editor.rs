@@ -71,6 +71,10 @@ impl PlantingEditor {
         }
     }
 
+    pub fn planting_id(&self) -> i64 {
+        self.planting.id
+    }
+
     pub fn plant_id(&self) -> i64 {
         self.planting.plant_id
     }
