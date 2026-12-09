@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Permacosmic
+Comment=An application for permaculturists using COSMIC
+Type=Application
+Icon=io.github.pop_os.cosmic-app-template
+Exec=permacosmic %F
+Terminal=false
+StartupNotify=true
+Categories=COSMIC
+Keywords=COSMIC
+MimeType=

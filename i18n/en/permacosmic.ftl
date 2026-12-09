@@ -1,0 +1,9 @@
+app-title = Permacosmic
+app-comment = An application for permaculturists using COSMIC
+app-keywords =
+about = About
+repository = Repository
+view = View
+welcome = Welcome to COSMIC! ✨
+page-id = Page { $num }
+git-description = Git commit {$hash} on {$date}
