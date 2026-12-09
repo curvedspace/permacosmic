@@ -1,7 +1,7 @@
 # Compile with debug profile
 [no-cd]
 build-debug *args:
-    cargo build 
+    cargo build {{args}}
 
 # Compile with release profile
 [no-cd]
@@ -14,7 +14,7 @@ build-vendored *args: vendor-extract (build-release '--frozen --offline' args)
 # Check for errors and linter warnings
 [no-cd]
 check *args:
-    cargo clippy --all-features  -- -W clippy::pedantic
+    cargo clippy --all-features {{args}} -- -W clippy::pedantic
 
 # Runs a check with JSON message format for IDE integration
 [no-cd]
@@ -33,12 +33,12 @@ clean-dist: clean
 # Run the application for testing purposes
 [no-cd]
 run *args:
-    cargo run 
+    cargo run {{args}}
 
 # Run `cargo test`
 [no-cd]
 test *args:
-    cargo test 
+    cargo test {{args}}
 
 # Vendor Cargo dependencies locally
 [no-cd]

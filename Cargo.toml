@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 license = "MPL-2.0"
 description = "An application for permaculturists using COSMIC"
-repository = "https://github.com/pop-os/cosmic-app-template"
+repository = "https://github.com/curvedspace/permacosmic"
 
 [dependencies]
 i18n-embed = { version = "0.16", features = [

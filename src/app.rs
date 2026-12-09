@@ -2,7 +2,6 @@
 
 use crate::config::Config;
 use crate::fl;
-use cosmic::app::context_drawer;
 use cosmic::cosmic_config::{self, CosmicConfigEntry};
 use cosmic::iced::alignment::{Horizontal, Vertical};
 use cosmic::iced::{Alignment, Length, Subscription, futures};
@@ -58,7 +57,7 @@ impl cosmic::Application for AppModel {
     type Message = Message;
 
     /// Unique identifier in RDNN (reverse domain name notation) format.
-    const APP_ID: &'static str = "dev.mmurphy.Test";
+    const APP_ID: &'static str = "io.github.curvedspace.Permacosmic";
 
     fn core(&self) -> &cosmic::Core {
         &self.core
@@ -109,17 +108,22 @@ impl cosmic::Application for AppModel {
             key_binds: HashMap::new(),
             // Optional configuration file for an application.
             config: cosmic_config::Config::new(Self::APP_ID, Config::VERSION)
-                .map(|context| match Config::get_entry(&context) {
-                    Ok(config) => config,
-                    Err((_errors, config)) => {
-                        // for why in errors {
-                        //     tracing::error!(%why, "error loading app config");
-                        // }
+                .map_or_else(
+                    |why| {
+                        eprintln!("error opening app config: {why}");
+                        Config::default()
+                    },
+                    |context| match Config::get_entry(&context) {
+                        Ok(config) => config,
+                        Err((errors, config)) => {
+                            for why in errors {
+                                eprintln!("error loading app config: {why}");
+                            }
 
-                        config
-                    }
-                })
-                .unwrap_or_default(),
+                            config
+                        }
+                    },
+                ),
             time: 0,
             watch_is_active: false,
         };
@@ -149,7 +153,7 @@ impl cosmic::Application for AppModel {
     }
 
     /// Display a context drawer if the context page is requested.
-    fn context_drawer(&self) -> context_drawer::ContextDrawer<'_, Self::Message> {
+    fn context_drawer(&self) -> widget::ContextDrawer<'_, Self::Message> {
         match self.context_page {
             ContextPage::About => widget::context_drawer(
                 widget::about(&self.about, |url| Message::LaunchUrl(url.to_string())),
@@ -244,9 +248,9 @@ impl cosmic::Application for AppModel {
             self.core()
                 .watch_config::<Config>(Self::APP_ID)
                 .map(|update| {
-                    // for why in update.errors {
-                    //     tracing::error!(?why, "app config error");
-                    // }
+                    for why in update.errors {
+                        eprintln!("app config error: {why:?}");
+                    }
 
                     Message::UpdateConfig(update.config)
                 }),

@@ -2,10 +2,10 @@
 Name=Permacosmic
 Comment=An application for permaculturists using COSMIC
 Type=Application
-Icon=io.github.pop_os.cosmic-app-template
+Icon=io.github.curvedspace.Permacosmic
 Exec=permacosmic %F
 Terminal=false
 StartupNotify=true
-Categories=COSMIC
-Keywords=COSMIC
+Categories=Utility;COSMIC;
+Keywords=COSMIC;Permaculture;Garden;Gardening;Agriculture;
 MimeType=
