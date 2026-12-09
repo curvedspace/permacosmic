@@ -296,8 +296,14 @@ impl cosmic::Application for AppModel {
             Some(Page::SiteMap) => self.site_map.view().map(Message::SiteMap),
         };
 
+        // The map, calendar and journal use all the room they get; pages of lists and
+        // forms stay a readable width.
+        let max_width = match self.nav.active_data::<Page>() {
+            Some(Page::SiteMap | Page::Calendar | Page::Journal) => f32::INFINITY,
+            _ => MAX_CONTENT_WIDTH,
+        };
         widget::container(content)
-            .max_width(960)
+            .max_width(max_width)
             .height(Length::Fill)
             .apply(widget::container)
             .width(Length::Fill)
@@ -489,6 +495,9 @@ fn guilds_action(message: guilds::Message) -> cosmic::Action<Message> {
 fn homestead_action(message: homestead::Message) -> cosmic::Action<Message> {
     cosmic::Action::App(Message::Homestead(message))
 }
+
+/// The widest that pages of lists and forms grow, in pixels.
+const MAX_CONTENT_WIDTH: f32 = 960.0;
 
 /// Wraps a site map page message for the COSMIC runtime.
 fn site_map_action(message: site_map::Message) -> cosmic::Action<Message> {

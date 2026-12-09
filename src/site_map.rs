@@ -208,6 +208,13 @@ impl Viewport {
         )
     }
 
+    /// The spacing of the grid at this zoom, in metres: a round number about 40 pixels
+    /// apart on screen.
+    #[must_use]
+    pub fn grid_step(self) -> f32 {
+        nice_length(40.0 / self.scale)
+    }
+
     /// Moves the map by a screen distance.
     pub fn pan(&mut self, by: Pixels) {
         self.center.x -= by.x / self.scale;
@@ -232,6 +239,18 @@ impl Viewport {
         self.scale = ((size.x / width).min(size.y / height) * MARGIN)
             .clamp(Self::MIN_SCALE, Self::MAX_SCALE);
     }
+}
+
+/// The grid point nearest to `point`, on a grid `step` metres apart.
+#[must_use]
+pub fn snap(point: Point, step: f32) -> Point {
+    if !step.is_finite() || step <= 0.0 {
+        return point;
+    }
+    Point::new(
+        (point.x / step).round() * step,
+        (point.y / step).round() * step,
+    )
 }
 
 /// A round length, in metres, about `target` long: 1, 2 or 5 times a power of ten.
@@ -342,6 +361,23 @@ mod tests {
             map.bounds(),
             Some((Point::new(-5.0, 0.0), Point::new(50.0, 25.0)))
         );
+    }
+
+    #[test]
+    fn points_snap_to_the_nearest_grid_point() {
+        assert_eq!(snap(Point::new(1.2, -3.7), 1.0), Point::new(1.0, -4.0));
+        assert_eq!(snap(Point::new(7.4, 12.6), 5.0), Point::new(5.0, 15.0));
+        assert_eq!(snap(Point::new(1.26, 0.74), 0.5), Point::new(1.5, 0.5));
+        assert_eq!(snap(Point::new(1.2, 3.4), 0.0), Point::new(1.2, 3.4));
+
+        // Zooming in makes the grid, and so the snapping, finer.
+        let mut view = Viewport::default();
+        assert!(
+            (view.grid_step() - 2.0).abs() < 1e-6,
+            "20 px/m: a line every 2 m"
+        );
+        view.scale = 80.0;
+        assert!((view.grid_step() - 0.5).abs() < 1e-6);
     }
 
     #[test]

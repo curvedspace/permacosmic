@@ -10,6 +10,7 @@ use crate::photo;
 use crate::plant::Plant;
 use crate::site_map::{
     Background, Pixels, Point, SiteMap, Viewport, contains, label_point, nice_length, polygon_area,
+    snap,
 };
 use cosmic::dialog::file_chooser;
 use cosmic::iced::widget::canvas::{self, Frame, Path, Stroke, Text, stroke};
@@ -65,6 +66,7 @@ pub enum Message {
     ZoomOut,
     Fit,
     ShowGrid(bool),
+    SnapToGrid(bool),
     SelectArea(i64),
     SelectPlanting(i64),
     DrawOutline(i64),
@@ -91,6 +93,25 @@ enum Tool {
     Place(i64),
 }
 
+/// How the grid is shown and used.
+#[derive(Clone, Copy, Debug)]
+struct GridOptions {
+    show: bool,
+    /// Corners snap to the grid while drawing and dragging.
+    snap: bool,
+}
+
+/// Whether the view keeps the whole map in sight.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Framing {
+    /// Not fitted yet: waiting for the map and the canvas size.
+    Pending,
+    /// Fitted, and refitted as the canvas grows or shrinks.
+    Following,
+    /// The user has panned or zoomed, so the view stays put.
+    Manual,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Selection {
     None,
@@ -115,9 +136,8 @@ pub struct SiteMapPage {
     choosing_background: bool,
     viewport: Viewport,
     canvas_size: Option<Pixels>,
-    /// The view has been fitted to the map once it loaded and had a size.
-    fitted: bool,
-    show_grid: bool,
+    framing: Framing,
+    grid: GridOptions,
     tool: Tool,
     selection: Selection,
     dragging: Option<Target>,
@@ -137,8 +157,11 @@ impl Default for SiteMapPage {
             choosing_background: false,
             viewport: Viewport::default(),
             canvas_size: None,
-            fitted: false,
-            show_grid: true,
+            framing: Framing::Pending,
+            grid: GridOptions {
+                show: true,
+                snap: true,
+            },
             tool: Tool::Select,
             selection: Selection::None,
             dragging: None,
@@ -232,9 +255,37 @@ impl SiteMapPage {
         self.canvas_size.unwrap_or(Pixels { x: 800.0, y: 600.0 })
     }
 
+    /// Shows the whole map, and keeps doing so as the canvas is resized.
     fn fit(&mut self) {
+        self.framing = Framing::Following;
         if let Some(bounds) = self.map.bounds() {
             self.viewport.fit(bounds, self.size());
+        }
+    }
+
+    /// Where a corner put at `point` goes: the nearest grid point when snapping.
+    fn corner_point(&self, point: Point) -> Point {
+        if self.grid.snap {
+            snap(point, self.viewport.grid_step())
+        } else {
+            point
+        }
+    }
+
+    /// Where the next corner of the outline being drawn would go for a click at
+    /// `point`: the first corner when the click would close the outline.
+    fn next_corner(&self, point: Point) -> Option<Point> {
+        let Tool::Outline(_, corners) = &self.tool else {
+            return None;
+        };
+        match corners.first() {
+            Some(first)
+                if corners.len() >= 3
+                    && first.distance(point) <= GRAB_RADIUS / self.viewport.scale =>
+            {
+                Some(*first)
+            }
+            _ => Some(self.corner_point(point)),
         }
     }
 
@@ -288,8 +339,7 @@ impl SiteMapPage {
                 if let Some(background) = self.map.background {
                     self.background_width = site_map_width(background.width_m);
                 }
-                if !self.fitted && self.canvas_size.is_some() {
-                    self.fitted = true;
+                if self.framing == Framing::Pending && self.canvas_size.is_some() {
                     self.fit();
                 }
                 match (&self.db, self.map.background) {
@@ -323,17 +373,19 @@ impl SiteMapPage {
             Message::Saved(Ok(())) => Task::none(),
             Message::Resized(size) => {
                 self.canvas_size = Some(size);
-                if !self.fitted && matches!(self.status, Status::Ready) {
-                    self.fitted = true;
+                let ready = matches!(self.status, Status::Ready);
+                if ready && self.framing != Framing::Manual {
                     self.fit();
                 }
                 Task::none()
             }
             Message::Pan(by) => {
+                self.framing = Framing::Manual;
                 self.viewport.pan(by);
                 Task::none()
             }
             Message::Zoom(factor, at) => {
+                self.framing = Framing::Manual;
                 self.viewport.zoom_at(factor, at, self.size());
                 Task::none()
             }
@@ -348,6 +400,7 @@ impl SiteMapPage {
                     x: size.x / 2.0,
                     y: size.y / 2.0,
                 };
+                self.framing = Framing::Manual;
                 self.viewport.zoom_at(factor, middle, size);
                 Task::none()
             }
@@ -355,8 +408,12 @@ impl SiteMapPage {
                 self.fit();
                 Task::none()
             }
+            Message::SnapToGrid(snap) => {
+                self.grid.snap = snap;
+                Task::none()
+            }
             Message::ShowGrid(show) => {
-                self.show_grid = show;
+                self.grid.show = show;
                 Task::none()
             }
             Message::Press(point) => self.press(point),
@@ -371,6 +428,7 @@ impl SiteMapPage {
             Message::DragTo(point) => {
                 match self.dragging {
                     Some(Target::Corner(area_id, index)) => {
+                        let point = self.corner_point(point);
                         if let Some(corner) = self
                             .map
                             .outlines
@@ -494,18 +552,21 @@ impl SiteMapPage {
 
     /// Handles a click on an empty part of the map, according to the tool.
     fn press(&mut self, point: Point) -> Task<Message> {
+        // Corners go where the preview shows them; clicking the first one closes.
+        let next_corner = self.next_corner(point);
         match &mut self.tool {
             Tool::Select => {
                 self.selection = self.area_at(point).map_or(Selection::None, Selection::Area);
                 Task::none()
             }
             Tool::Outline(_, corners) => {
-                let closes = corners.len() >= 3
-                    && corners[0].distance(point) <= GRAB_RADIUS / self.viewport.scale;
-                if closes {
+                let Some(corner) = next_corner else {
+                    return Task::none();
+                };
+                if corners.len() >= 3 && corners.first() == Some(&corner) {
                     return self.finish_outline();
                 }
-                corners.push(point);
+                corners.push(corner);
                 Task::none()
             }
             Tool::Place(id) => {
@@ -559,9 +620,14 @@ impl SiteMapPage {
                 Message::Fit,
             ))
             .push(
-                widget::checkbox(self.show_grid)
+                widget::checkbox(self.grid.show)
                     .label(fl!("site-map-grid"))
                     .on_toggle(Message::ShowGrid),
+            )
+            .push(
+                widget::checkbox(self.grid.snap)
+                    .label(fl!("site-map-snap"))
+                    .on_toggle(Message::SnapToGrid),
             )
             .push(widget::space::horizontal())
             .spacing(spacing.space_xs)
@@ -1097,7 +1163,7 @@ impl canvas::Program<Message, cosmic::Theme, cosmic::Renderer> for MapCanvas<'_>
             );
         }
 
-        if page.show_grid {
+        if page.grid.show {
             self.draw_grid(&mut frame, bounds, with_alpha(ink, 0.08));
         }
 
@@ -1118,17 +1184,25 @@ impl canvas::Program<Message, cosmic::Theme, cosmic::Renderer> for MapCanvas<'_>
             }
         }
 
-        // An outline being drawn.
-        if let Tool::Outline(_, corners) = &page.tool
-            && !corners.is_empty()
-        {
+        // An outline being drawn, and where the next corner would go.
+        if let Tool::Outline(_, corners) = &page.tool {
             let path = self.polygon(corners, bounds, false);
             frame.stroke(&path, Stroke::default().with_color(accent).with_width(2.0));
-            if let Some(position) = cursor.position_in(bounds)
+            let next = cursor
+                .position_in(bounds)
+                .and_then(|position| page.next_corner(self.to_map(position, bounds)))
+                .map(|corner| self.to_screen(corner, bounds));
+            if let Some(next) = next {
+                frame.stroke(
+                    &Path::circle(next, 7.0),
+                    Stroke::default().with_color(accent).with_width(1.5),
+                );
+            }
+            if let Some(next) = next
                 && let Some(last) = corners.last()
             {
                 frame.stroke(
-                    &Path::line(self.to_screen(*last, bounds), position),
+                    &Path::line(self.to_screen(*last, bounds), next),
                     Stroke {
                         line_dash: stroke::LineDash {
                             segments: &[5.0, 4.0],
@@ -1290,8 +1364,7 @@ impl MapCanvas<'_> {
         reason = "grid line counts are small"
     )]
     fn draw_grid(&self, frame: &mut Frame<cosmic::Renderer>, bounds: Rectangle, color: Color) {
-        let scale = self.page.viewport.scale;
-        let step = nice_length(40.0 / scale);
+        let step = self.page.viewport.grid_step();
         let top_left = self.to_map(cosmic::iced::Point::ORIGIN, bounds);
         let bottom_right = self.to_map(
             cosmic::iced::Point::new(bounds.width, bounds.height),
@@ -1405,6 +1478,7 @@ mod tests {
     #[test]
     fn drawing_an_outline_closes_on_the_first_corner() {
         let mut page = page();
+        page.grid.snap = false;
         let _ = page.update(Message::DrawOutline(1));
         for (x, y) in [(0.0, 0.0), (4.0, 0.0), (4.0, 2.0)] {
             let _ = page.update(Message::Press(Point::new(x, y)));
@@ -1418,6 +1492,88 @@ mod tests {
         let outline = &page.map.outlines[&1];
         assert_eq!(outline.len(), 3);
         assert!((polygon_area(outline) - 6.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn corners_snap_to_the_grid() {
+        let mut page = page();
+        // At the default zoom the grid is 2 m.
+        let _ = page.update(Message::DrawOutline(1));
+        for (x, y) in [(0.3, -0.4), (5.2, 0.6), (4.9, 3.2)] {
+            let _ = page.update(Message::Press(Point::new(x, y)));
+        }
+        let Tool::Outline(_, corners) = &page.tool else {
+            panic!("still drawing");
+        };
+        assert_eq!(
+            corners,
+            &vec![
+                Point::new(0.0, 0.0),
+                Point::new(6.0, 0.0),
+                Point::new(4.0, 4.0)
+            ]
+        );
+        let _ = page.update(Message::FinishOutline);
+
+        // Dragged corners snap too, but plantings don't.
+        let _ = page.update(Message::StartDrag(Target::Corner(1, 1)));
+        let _ = page.update(Message::DragTo(Point::new(7.1, 1.2)));
+        let _ = page.update(Message::EndDrag);
+        assert_eq!(page.map.outlines[&1][1], Point::new(8.0, 2.0));
+
+        let _ = page.update(Message::Place(10));
+        let _ = page.update(Message::Press(Point::new(2.3, 2.3)));
+        assert_eq!(page.map.positions[&10], Point::new(2.3, 2.3));
+
+        // Without snapping, corners go where clicked.
+        let _ = page.update(Message::SnapToGrid(false));
+        let _ = page.update(Message::DrawOutline(2));
+        let _ = page.update(Message::Press(Point::new(0.3, -0.4)));
+        assert_eq!(
+            page.next_corner(Point::new(1.1, 1.1)),
+            Some(Point::new(1.1, 1.1))
+        );
+        let Tool::Outline(_, corners) = &page.tool else {
+            panic!("still drawing");
+        };
+        assert_eq!(corners, &vec![Point::new(0.3, -0.4)]);
+    }
+
+    #[test]
+    fn the_view_follows_the_window_until_moved() {
+        let mut page = page();
+        page.map.outlines.insert(
+            1,
+            vec![
+                Point::new(0.0, 0.0),
+                Point::new(40.0, 0.0),
+                Point::new(40.0, 20.0),
+            ],
+        );
+        let _ = page.update(Message::Resized(Pixels { x: 400.0, y: 400.0 }));
+        let small = page.viewport.scale;
+
+        // A bigger window, such as going fullscreen, shows the map bigger.
+        let _ = page.update(Message::Resized(Pixels {
+            x: 1600.0,
+            y: 1000.0,
+        }));
+        assert!(page.viewport.scale > small * 3.0);
+
+        // Once the user zooms, resizing leaves the view alone...
+        let _ = page.update(Message::ZoomIn);
+        let zoomed = page.viewport.scale;
+        let _ = page.update(Message::Resized(Pixels { x: 800.0, y: 600.0 }));
+        assert!((page.viewport.scale - zoomed).abs() < 1e-4);
+
+        // ...until they ask to see everything again: 800 px for 40 m, less the margin.
+        let _ = page.update(Message::Fit);
+        assert!((page.viewport.scale - 18.0).abs() < 1e-4);
+        let _ = page.update(Message::Resized(Pixels {
+            x: 1600.0,
+            y: 1000.0,
+        }));
+        assert!((page.viewport.scale - 36.0).abs() < 1e-4);
     }
 
     #[test]

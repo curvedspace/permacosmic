@@ -21,6 +21,9 @@ use std::collections::HashMap;
 /// How many thumbnails an entry shows in the list.
 const MAX_THUMBNAILS: usize = 4;
 
+/// The widest the entry list grows, in pixels, so lines of text stay readable.
+const MAX_ENTRIES_WIDTH: f32 = 760.0;
+
 /// How much of an entry's text the list shows.
 const PREVIEW_CHARS: usize = 280;
 
@@ -375,13 +378,17 @@ impl JournalPage {
             Status::Failed(why) => {
                 widget::text::body(fl!("journal-load-error", error = why.as_str())).into()
             }
-            Status::Ready => {
+            Status::Ready => cosmic::iced::widget::responsive(move |size| {
+                // The entries take three fifths of the room, but no more than reads
+                // comfortably; the harvest totals get the rest.
+                let gap = f32::from(spacing.space_l);
+                let entries_width = ((size.width - gap) * 0.6).min(MAX_ENTRIES_WIDTH);
                 let entries: Element<_> = widget::scrollable(self.entries_view())
-                    .width(Length::FillPortion(3))
+                    .width(Length::Fixed(entries_width))
                     .height(Length::Fill)
                     .into();
                 let harvests: Element<_> = widget::scrollable(self.harvests_view())
-                    .width(Length::FillPortion(2))
+                    .width(Length::Fill)
                     .height(Length::Fill)
                     .into();
                 widget::row::with_capacity(2)
@@ -390,7 +397,8 @@ impl JournalPage {
                     .spacing(spacing.space_l)
                     .height(Length::Fill)
                     .into()
-            }
+            })
+            .into(),
         };
 
         let toolbar = widget::row::with_capacity(3)

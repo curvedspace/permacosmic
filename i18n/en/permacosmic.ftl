@@ -255,13 +255,14 @@ site-map-zoom-in = Zoom in
 site-map-zoom-out = Zoom out
 site-map-fit = Show everything
 site-map-grid = Grid
+site-map-snap = Snap to grid
 site-map-start = Select an area below and draw its outline, or add a background picture such as an aerial photo to trace over.
 site-map-areas = Areas
 site-map-no-areas = Add areas on the Homestead page to draw them here.
 site-map-on-map = On the map
 site-map-not-on-map = Not on the map yet
 site-map-drawing = Drawing { $area }
-site-map-drawing-help = Click on the map to add corners. Click the first corner or press Enter to finish, Backspace removes the last corner and Escape cancels. Drag with the right mouse button to move the map.
+site-map-drawing-help = Click on the map to add corners; with Snap to grid on, they land on the nearest grid point. Click the first corner or press Enter to finish, Backspace removes the last corner and Escape cancels. Drag with the right mouse button to move the map.
 site-map-corners = { $count ->
     [one] { $count } corner
    *[other] { $count } corners
